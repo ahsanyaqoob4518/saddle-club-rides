@@ -64,6 +64,27 @@ h2{font:700 22px/1.1 var(--display);letter-spacing:.02em;text-transform:uppercas
 .steps b{color:var(--ink)}
 .picks{margin:0;padding-left:18px}
 footer a{color:inherit}
+.stable{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.tile{flex:0 0 104px;scroll-snap-align:start;position:relative;display:flex;flex-direction:column;gap:2px;padding:0 0 8px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:center;cursor:pointer;overflow:hidden}
+.tile[aria-pressed=true]{border-color:var(--brand);box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.tile b{font:700 17px/1.1 var(--display);text-transform:uppercase;letter-spacing:.02em;padding:6px 4px 0}
+.tile small{font-size:12px;color:var(--muted)}
+.tile .tick{position:absolute;top:6px;right:6px;min-width:22px;height:22px;border-radius:11px;background:var(--accent);color:#fff;font:700 13px/22px var(--body)}
+.art{position:relative;display:grid;place-items:center;overflow:hidden;background:var(--coat,#555)}
+.art::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(0,0,0,.28))}
+.art img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
+.art svg{position:relative;z-index:1;height:56%;width:auto;opacity:.92}
+.art.lg svg{height:50%;margin-bottom:22px}
+.art.sm{height:84px}
+.art.lg{height:190px}
+.art .soon{position:absolute;z-index:2;bottom:8px;left:0;right:0;text-align:center;color:#fff;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.9}
+.hero{padding:0;overflow:hidden;gap:0}
+.hero .hbody{padding:14px;display:flex;flex-direction:column;gap:10px}
+.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.hero h3{margin:0;font:700 34px/1 var(--display);text-transform:uppercase;letter-spacing:.02em}
+.traits{display:flex;gap:6px;flex-wrap:wrap}
+.trait{padding:4px 10px;border-radius:999px;background:var(--chip);font-size:13px;font-weight:500}
+.about{margin:0;color:var(--muted);font-size:15px}
 .slot.taken{border-color:var(--line);color:var(--muted);text-decoration:line-through;cursor:not-allowed;background:transparent}
 .empty{color:var(--muted);font-size:14px}
 button.btn,a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border-radius:8px;border:1px solid var(--brand);background:var(--brand);color:var(--brand-ink);font:600 15px var(--body);cursor:pointer;text-decoration:none}
@@ -152,7 +173,7 @@ ul.plain{margin:0;padding-left:18px;font-size:14px;color:var(--muted)}
 <script>
 "use strict";
 /* ============================================================
-   Saddle Club Rides, by StayNest. Prototype v0.4
+   Saddle Club Rides, by StayNest. Prototype v0.5
    Data model (generic on purpose, so the same engine can serve other
    bookable experiences): venue config -> resources (horses) -> slot
    template -> bookings + blocks. Everything a club would want to change
@@ -173,7 +194,7 @@ const DEFAULTS=()=>({v:1,
     clubPhone:"",pin:"1234",promoOn:true,promoTitle:"Coming from another city?",
     promoText:"Stay at StayNest guest house in Jubilee Town, Lahore, and make a weekend of it.",promoContact:"StayNest: +92 311 5605858"},
   horses:[["thunder","Thunder","#3b3f46"],["dazy","Dazy","#a8741f"],["kashmiri","Kashmiri","#6b4a2f"],["sultan","Sultan","#1f4d38"],["rockey","Rockey","#7a2e2e"]]
-    .map(([id,name,color])=>({id,name,nameUr:UR_NAMES[id]||"",color,level:"All levels",note:"",active:true})),
+    .map(([id,name,color])=>({id,name,nameUr:UR_NAMES[id]||"",color,level:"All levels",coat:"",temper:"",note:"",photo:"",active:true})),
   bookings:{},blocks:{}});
 
 /* ---------- storage adapter ---------- */
@@ -232,7 +253,7 @@ S=Store.load();
 /* open on the first day that still has a free time, so the first screen is never a dead end */
 function firstBookable(){const b=new Date();for(let i=0;i<Math.max(1,+S.config.horizonDays);i++){const d=iso(new Date(b.getFullYear(),b.getMonth(),b.getDate()+i));
   if(isOpenDay(d)&&activeHorses().some(x=>slotsOf().some(t=>slotState(d,x.id,t)==="open")))return d}return today()}
-const V={date:firstBookable(),clubTab:"schedule",clubDate:today(),sel:[]};   /* sel: times the guest has tapped, as "horseId|HH:MM" */
+const V={date:firstBookable(),clubTab:"schedule",clubDate:today(),sel:[],horse:""};   /* sel: times the guest has tapped, as "horseId|HH:MM" */
 const route=()=>(location.hash==="#club"||location.hash==="#staff")?"club":"ride";
 window.addEventListener("hashchange",render);
 Store.onChange(()=>{S=Store.load();render()});
@@ -256,8 +277,8 @@ function dayStrip(sel,act,n){
 function riderView(){
   const c=S.config,sl=slotsOf();if(!isOpenDay(V.date)){const n=nextOpen();if(n)V.date=n}
   V.sel=V.sel.filter(k=>{const[hh,tt]=k.split("|");return slotState(V.date,hh,tt)==="open"});
-  let h=`<div><h2>Book a horse ride</h2><p class="sub">${+c.slotMinutes}-minute rides, ${t12(c.openTime)} to ${t12(c.closeTime)}.${+c.price?` ${money(c.price)} per rider.`:""}</p></div>
-  <div class="steps"><span><b>1</b> Pick a day</span><span><b>2</b> Tap a time for each rider</span><span><b>3</b> Send on WhatsApp</span></div>`;
+  let h=`<div><h2>Ride at the Saddle Club</h2><p class="sub">${+c.slotMinutes}-minute rides, ${t12(c.openTime)} to ${t12(c.closeTime)}.${+c.price?` ${money(c.price)} per rider.`:""}</p></div>
+  <div class="steps"><span><b>1</b> Pick a day</span><span><b>2</b> Choose a horse and a time</span><span><b>3</b> Send on WhatsApp</span></div>`;
   h+=dayStrip(V.date,"day",Math.max(1,+c.horizonDays));
   const my=mine().map(id=>S.bookings[id]).filter(b=>b&&b.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   if(my.length){h+=`<div class="card"><h2>Your rides</h2><div class="rows" style="margin-top:10px">`+my.map(b=>{
@@ -266,15 +287,19 @@ function riderView(){
       [...new Set(my.map(b=>b.date))].map(d=>`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" target="_blank" rel="noopener" href="${esc(wa(c.hostWhatsApp,guestMsg(d)))}">Send ${esc(fromIso(d).toLocaleDateString(undefined,{day:"numeric",month:"short"}))} booking on WhatsApp</a><button class="btn ghost sm" data-act="pay" data-date="${d}">Payment details</button></div>`).join("")+"</div>"}
   const hs=activeHorses();
   if(!hs.length)return h+`<p class="note">No ${esc(c.resourceLabelPlural.toLowerCase())} are listed yet.</p>`;
-  h+='<div class="horses">';
-  for(const x of hs){
-    const st=sl.map(t=>[t,slotState(V.date,x.id,t)]),open=st.filter(s=>s[1]==="open");
-    const shown=c.showTaken?st.filter(s=>s[1]==="open"||s[1]==="booked"):open;
-    h+=`<section class="horse"><div class="hhead"><div class="badge" style="background:${esc(x.color)}" aria-hidden="true">${esc(x.name[0]||"?")}</div><div class="hname"><b>${esc(x.name)}</b><span>${esc(x.level)}${x.note?" · "+esc(x.note):""}</span></div><div class="count">${open.length} open</div></div>`;
-    h+=shown.length&&open.length?`<div class="slots">${shown.map(([t,s])=>s==="open"?`<button class="slot" data-act="pick" data-h="${x.id}" data-t="${t}" aria-pressed="${V.sel.includes(x.id+"|"+t)}">${t12(t)}</button>`:`<button class="slot taken" disabled aria-label="${t12(t)} taken">${t12(t)}</button>`).join("")}</div>`
-      :`<p class="empty">${blocked(V.date,x.id,"*")?esc(x.name)+" is resting on this day.":"No open times left. Try another "+esc(c.resourceLabel.toLowerCase())+" or day."}</p>`;
-    h+="</section>"}
-  h+="</div>";
+  if(!hs.some(x=>x.id===V.horse))V.horse=(hs.find(x=>sl.some(t=>slotState(V.date,x.id,t)==="open"))||hs[0]).id;
+  const facts=x=>{const st=sl.map(t=>[t,slotState(V.date,x.id,t)]);return{st,open:st.filter(q=>q[1]==="open").length,mine:V.sel.filter(k=>k.startsWith(x.id+"|")).length,rest:blocked(V.date,x.id,"*")}};
+  h+=`<div><h2>Choose your horse</h2><p class="sub">Every horse has its own character. Tap one to meet it, then pick a time. Riding as a family? Choose a horse for each rider.</p></div>
+  <div class="stable" role="group" aria-label="Horses">${hs.map(x=>{const f=facts(x);return`<button class="tile" data-act="horse" data-h="${x.id}" aria-pressed="${x.id===V.horse}" aria-label="${esc(x.name)}, horse">${art(x,"sm")}<b>${esc(x.name)}</b><small>${f.rest?"Resting today":f.open?f.open+" time"+(f.open>1?"s":"")+" free":"Fully booked"}</small>${f.mine?`<span class="tick" aria-label="${f.mine} chosen">${f.mine}</span>`:""}</button>`}).join("")}</div>`;
+  {const x=horse(V.horse),f=facts(x),shown=c.showTaken?f.st.filter(q=>q[1]==="open"||q[1]==="booked"):f.st.filter(q=>q[1]==="open");
+   const traits=[x.coat,x.temper,x.level&&("Suits: "+x.level.toLowerCase())].filter(Boolean);
+   h+=`<section class="horse hero">${art(x,"lg")}<div class="hbody"><div><div class="eyebrow">Meet the horse</div><h3>${esc(x.name)}</h3></div>
+     ${traits.length?`<div class="traits">${traits.map(t=>`<span class="trait">${esc(t)}</span>`).join("")}</div>`:""}
+     ${x.note?`<p class="about">${esc(x.note)}</p>`:""}
+     <div class="lbl">${f.open?`Pick a time to ride ${esc(x.name)}`:""}</div>
+     ${f.open?`<div class="slots">${shown.map(([t,q])=>q==="open"?`<button class="slot" data-act="pick" data-h="${x.id}" data-t="${t}" aria-pressed="${V.sel.includes(x.id+"|"+t)}">${t12(t)}</button>`:`<button class="slot taken" disabled aria-label="${t12(t)} taken">${t12(t)}</button>`).join("")}</div>`
+       :`<p class="empty" style="margin:0">${f.rest?esc(x.name)+" is resting on this day.":"No times left for "+esc(x.name)+" on this day."} Try another horse or day.</p>`}
+   </div></section>`}
   if(V.sel.length){const n=V.sel.length;h+=`<div class="bar"><div class="sum"><b>${n} ride${n>1?"s":""}${+c.price?" · "+money(n*c.price):""}</b><span>${esc(longDate(V.date))}</span></div><button class="btn" data-act="checkout">Continue</button></div>`}
   return h}
 function checkoutSheet(){
@@ -320,6 +345,11 @@ function payLines(n){const c=S.config,gross=n*(+c.price||0),disc=Math.min(gross,
 function payBlock(n){return`<div class="card" style="white-space:pre-line;font-variant-numeric:tabular-nums" id="paytext">${esc(payLines(n).join("\n"))}</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn ghost sm" data-act="copyPay" data-n="${n}">Copy payment details</button><span class="err" id="pye"></span></div>
   <p style="margin:0">Transfer the amount, then send the payment screenshot to StayNest on WhatsApp. Your ride is confirmed once payment is received.</p>`}
+/* picture of a horse: its photo when there is one, otherwise a coat-coloured panel with a horseshoe */
+const SHOE='<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M28 16 C14 44 18 86 50 86 C82 86 86 44 72 16" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/><g fill="rgba(0,0,0,.35)"><circle cx="24" cy="40" r="2.6"/><circle cx="27" cy="62" r="2.6"/><circle cx="40" cy="80" r="2.6"/><circle cx="60" cy="80" r="2.6"/><circle cx="73" cy="62" r="2.6"/><circle cx="76" cy="40" r="2.6"/></g></svg>';
+const okPhoto=u=>/^(https:\/\/|photos\/)[^\s"'<>]+$/.test(u||"");
+function art(x,size){const col=/^#[0-9a-f]{6}$/i.test(x.color)?x.color:"#555555";
+  return`<div class="art ${size}" style="--coat:${col}">${okPhoto(x.photo)?`<img src="${esc(x.photo)}" alt="${esc(x.name)}" loading="lazy">`:SHOE+(size==="lg"?'<span class="soon">Photo coming soon</span>':"")}</div>`}
 function nextOpen(){const b=new Date();for(let i=0;i<Math.max(1,+S.config.horizonDays);i++){const d=iso(new Date(b.getFullYear(),b.getMonth(),b.getDate()+i));if(isOpenDay(d))return d}return null}
 
 function openSheet(html){$("sheet").innerHTML=html;const d=$("dlg");if(!d.open)d.showModal()}
@@ -415,21 +445,24 @@ function drawQR(){const el=$("qrbox"),u=appLink();if(!el)return;
   try{const q=qrcode(0,"M");q.addData(u);q.make();el.innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){el.textContent="This link is too long for a QR code."}}
 function clubHorses(){
   const L=S.config.resourceLabel;
-  return`<div><h2>${esc(S.config.resourceLabelPlural)}</h2><p class="sub">Riders see only the active ones.</p></div><div class="card"><div class="rows">${S.horses.map(x=>`<div class="row"><div class="badge" style="background:${esc(x.color)}" aria-hidden="true">${esc(x.name[0]||"?")}</div><div class="d"><b>${esc(x.name)}</b><span>${esc(x.level)}${x.note?" · "+esc(x.note):""}</span><span class="pill ${x.active?"ok":""}" style="display:inline-block;margin-top:4px">${x.active?"Active":"Hidden"}</span></div><div class="a"><button class="btn ghost sm" data-act="editHorse" data-h="${x.id}">Edit</button></div></div>`).join("")}</div></div>
+  return`<div><h2>${esc(S.config.resourceLabelPlural)}</h2><p class="sub">Guests see only the active ones. Edits here change this phone only; to change what every guest sees, the details must be published in the page.</p></div><div class="card"><div class="rows">${S.horses.map(x=>`<div class="row"><div class="badge" style="background:${esc(x.color)}" aria-hidden="true">${esc(x.name[0]||"?")}</div><div class="d"><b>${esc(x.name)}</b><span>${esc(x.level)}${x.note?" · "+esc(x.note):""}</span><span class="pill ${x.active?"ok":""}" style="display:inline-block;margin-top:4px">${x.active?"Active":"Hidden"}</span></div><div class="a"><button class="btn ghost sm" data-act="editHorse" data-h="${x.id}">Edit</button></div></div>`).join("")}</div></div>
   <div><button class="btn" data-act="editHorse" data-h="">Add a ${esc(L.toLowerCase())}</button></div>`}
 function horseSheet(id){
-  const x=horse(id)||{id:"",name:"",nameUr:"",level:"All levels",note:"",color:"#1f4d38",active:true},L=S.config.resourceLabel;
+  const x=horse(id)||{id:"",name:"",nameUr:"",level:"All levels",coat:"",temper:"",note:"",photo:"",color:"#1f4d38",active:true},L=S.config.resourceLabel;
   openSheet(`<h2>${id?"Edit "+esc(x.name):"Add a "+esc(L.toLowerCase())}</h2><form class="f" id="hf" data-h="${esc(id)}">
     <div class="fld"><label for="hn">Name</label><input id="hn" required maxlength="30" value="${esc(x.name)}"></div>
     <div class="two"><div class="fld"><label for="hl">Suitable for</label><select id="hl">${["All levels","Beginners","Children","Intermediate","Experienced riders"].map(o=>`<option ${o===x.level?"selected":""}>${o}</option>`).join("")}</select></div>
     <div class="fld"><label for="hc">Badge colour</label><input id="hc" type="color" value="${esc(x.color)}" style="padding:2px;height:42px"></div></div>
-    <div class="fld"><label for="ho">Short description (optional)</label><input id="ho" maxlength="80" value="${esc(x.note)}" placeholder="Calm grey mare, good for first rides"></div>
+    <div class="two"><div class="fld"><label for="hk">Colour and look</label><input id="hk" maxlength="30" value="${esc(x.coat||"")}" placeholder="Grey mare"></div>
+    <div class="fld"><label for="ht">Character</label><input id="ht" maxlength="30" value="${esc(x.temper||"")}" placeholder="Calm and gentle"></div></div>
+    <div class="fld"><label for="hp">Photo link</label><input id="hp" maxlength="200" value="${esc(x.photo||"")}" placeholder="photos/thunder.jpg"></div>
+    <div class="fld"><label for="ho">About this horse</label><input id="ho" maxlength="80" value="${esc(x.note)}" placeholder="Calm grey mare, good for first rides"></div>
     <label class="chk"><input type="checkbox" id="ha" ${x.active?"checked":""}> Show to riders</label>
     <div class="err" id="he" role="alert"></div>
     <div class="acts">${id?`<button type="button" class="btn danger" data-act="delHorse" data-h="${esc(id)}">Remove</button>`:""}<button type="button" class="btn ghost" data-act="close">Back</button><button class="btn">Save</button></div></form>`)}
 function clubSettings(){
   const c=S.config,v=k=>esc(c[k]);
-  return`<div><h2>Settings</h2><p class="sub">Everything riders see is driven from here. Changes apply as soon as you save.</p></div>
+  return`<div><h2>Settings</h2><p class="sub">Changes apply as soon as you save, on this phone only. To change the page for every guest, the new defaults must be published.</p></div>
   <form class="f" id="sf">
    <fieldset><legend>Names and contacts</legend>
     <div class="two"><div class="fld"><label for="s_clubName">Name shown to guests</label><input id="s_clubName" value="${v("clubName")}" maxlength="40"></div>
@@ -502,6 +535,7 @@ document.addEventListener("click",e=>{
   else if(a==="tab"){V.clubTab=d.tab;render()}
   else if(a==="pick"){const k=d.h+"|"+d.t,i=V.sel.indexOf(k);if(i>=0)V.sel.splice(i,1);else V.sel.push(k);const y=window.scrollY;render();window.scrollTo(0,y)}
   else if(a==="checkout")checkoutSheet()
+  else if(a==="horse"){V.horse=d.h;const y=window.scrollY;render();window.scrollTo(0,y)}
   else if(a==="close")closeSheet()
   else if(a==="cancelMine"){const k=S.bookings[d.id];if(k)confirmSheet("Cancel this ride?",`${horse(k.horseId)?.name||"Horse"} at ${t12(k.time)} on ${longDate(k.date)} will be released for other riders.`,"doCancelMine",d.id,"Cancel ride")}
   else if(a==="cancelClub"){const k=S.bookings[d.id];if(k)confirmSheet("Cancel this booking?",`${k.name}, ${horse(k.horseId)?.name||"horse"} at ${t12(k.time)}. The time reopens for riders.`,"doCancel",d.id,"Cancel booking")}
@@ -539,7 +573,7 @@ document.addEventListener("submit",e=>{
   else if(f.id==="qf"){S.config.appUrl=$("qurl").value.trim();save()}
   else if(f.id==="hf"){const name=$("hn").value.trim();if(!name)return $("he").textContent="Enter a name.";
     let id=f.dataset.h;const dup=S.horses.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase());if(dup)return $("he").textContent="That name is already in the list.";
-    const vals={name,level:$("hl").value,color:$("hc").value,note:$("ho").value.trim(),active:$("ha").checked};
+    const vals={name,coat:$("hk").value.trim(),temper:$("ht").value.trim(),photo:$("hp").value.trim(),level:$("hl").value,color:$("hc").value,note:$("ho").value.trim(),active:$("ha").checked};
     if(id)Object.assign(horse(id),vals);else{id=name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"h";while(horse(id))id+="x";S.horses.push(Object.assign({id},vals))}
     closeSheet();save()}
 });
