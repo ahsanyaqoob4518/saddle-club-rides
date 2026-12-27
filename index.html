@@ -33,6 +33,8 @@ header.top .wrap{display:flex;align-items:center;gap:12px;padding-block:14px}
 .switch a[aria-current=page]{background:var(--brand-ink);color:var(--brand)}
 main{padding-block:16px 40px;display:flex;flex-direction:column;gap:16px}
 h2{font:700 22px/1.1 var(--display);letter-spacing:.02em;text-transform:uppercase;margin:0;text-wrap:balance}
+.pagetitle{font-size:30px;color:var(--brand)}
+main{padding-top:max(16px,env(safe-area-inset-top,0px))}
 .sub{color:var(--muted);font-size:14px;margin:2px 0 0}
 .note{background:var(--chip);border-radius:var(--r);padding:10px 12px;font-size:14px}
 .note.warn{color:var(--warn)}
@@ -183,7 +185,7 @@ ul.plain{margin:0;padding-left:18px;font-size:14px;color:var(--muted)}
 <script>
 "use strict";
 /* ============================================================
-   Saddle Club Rides, by StayNest. Prototype v0.6
+   Saddle Club Rides, by StayNest. Prototype v0.7
    Data model (generic on purpose, so the same engine can serve other
    bookable experiences): venue config -> resources (horses) -> slot
    template -> bookings + blocks. Everything a club would want to change
@@ -273,7 +275,9 @@ function render(){
   const r=route();$("navRide").toggleAttribute("aria-current",false);$("navClub").toggleAttribute("aria-current",false);
   $(r==="club"?"navClub":"navRide").setAttribute("aria-current","page");
   $("app").innerHTML=r==="club"?clubView():riderView();
-  document.querySelector("nav.switch").hidden=(r==="ride"&&!unlocked());   /* guests see one screen, no switch */
+  const guest=(r==="ride"&&!unlocked());
+  document.querySelector("header.top").hidden=guest;   /* guests get the page itself, no banner above it */
+  document.querySelector("nav.switch").hidden=guest;
   $("foot").innerHTML=esc(c.clubName)+', by StayNest'+(r==="ride"?' · <a href="#staff">Staff</a>':'');
   if(r==="club"&&unlocked()&&V.clubTab==="qr")drawQR();
 }
@@ -287,7 +291,7 @@ function dayStrip(sel,act,n){
 function riderView(){
   const c=S.config,sl=slotsOf();if(!isOpenDay(V.date)){const n=nextOpen();if(n)V.date=n}
   V.sel=V.sel.filter(k=>{const[hh,tt]=k.split("|");return slotState(V.date,hh,tt)==="open"});
-  let h=`<div><h2>Ride at the Saddle Club</h2><p class="sub">${+c.slotMinutes}-minute rides, ${t12(c.openTime)} to ${t12(c.closeTime)}.${+c.price?` ${money(c.price)} per rider.`:""}</p></div>
+  let h=`<div><h2 class="pagetitle">Ride at the Saddle Club</h2><p class="sub">${+c.slotMinutes}-minute rides, ${t12(c.openTime)} to ${t12(c.closeTime)}.${+c.price?` ${money(c.price)} per rider.`:""}</p></div>
   <div class="steps"><span><b>1</b> Pick a day</span><span><b>2</b> Choose a horse and a time</span><span><b>3</b> Send on WhatsApp</span></div>`;
   h+=dayStrip(V.date,"day",Math.max(1,+c.horizonDays));
   const my=mine().map(id=>S.bookings[id]).filter(b=>b&&b.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
