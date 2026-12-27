@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Saddle Club Rides</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
@@ -14,10 +15,8 @@
   --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif; --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
   --r:10px;
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#0f1511; --surface:#18211b; --ink:#e7eee8; --muted:#9aaa9f; --line:#2c3a31;
-  --brand:#63b48a; --brand-ink:#0c140f; --accent:#dcae55; --chip:#223128; --warn:#f08a62; --ok:#7fd0a3; color-scheme:dark;
-}}
+/* one look on every device: the light palette, whatever the phone's dark-mode setting */
+:root{color-scheme:light}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -188,7 +187,7 @@ ul.plain{margin:0;padding-left:18px;font-size:14px;color:var(--muted)}
 <script>
 "use strict";
 /* ============================================================
-   Saddle Club Rides, by StayNest. Prototype v0.10
+   Saddle Club Rides, by StayNest. Prototype v0.11
    Data model (generic on purpose, so the same engine can serve other
    bookable experiences): venue config -> resources (horses) -> slot
    template -> bookings + blocks. Everything a club would want to change
