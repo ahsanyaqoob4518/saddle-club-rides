@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Saddle Club Rides</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+/* Layout: one column, phone first. A race-card: each horse is a card, its open times are the entries. */
+:root{
+  --bg:#f2f5f0; --surface:#ffffff; --ink:#16231b; --muted:#5a6a5f; --line:#d3dbd2;
+  --brand:#1f4d38; --brand-ink:#ffffff; --accent:#a8741f; --chip:#e4ebe2; --warn:#a4421c; --ok:#1f6b45;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif; --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:10px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1511; --surface:#18211b; --ink:#e7eee8; --muted:#9aaa9f; --line:#2c3a31;
+  --brand:#63b48a; --brand-ink:#0c140f; --accent:#dcae55; --chip:#223128; --warn:#f08a62; --ok:#7fd0a3; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--body);padding-bottom:env(safe-area-inset-bottom,0px)}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{background:var(--brand);color:var(--brand-ink);padding-top:env(safe-area-inset-top,0px)}
+header.top .wrap{display:flex;align-items:center;gap:12px;padding-block:14px}
+.brand{flex:1;min-width:0}
+.brand b{display:block;font:700 26px/1 var(--display);letter-spacing:.02em;text-transform:uppercase}
+.brand span{font-size:13px;opacity:.85}
+.switch{display:flex;border:1px solid color-mix(in srgb,var(--brand-ink) 45%,transparent);border-radius:999px;overflow:hidden}
+.switch a{padding:7px 14px;font:600 14px var(--body);color:inherit;text-decoration:none}
+.switch a[aria-current=page]{background:var(--brand-ink);color:var(--brand)}
+main{padding-block:16px 40px;display:flex;flex-direction:column;gap:16px}
+h2{font:700 22px/1.1 var(--display);letter-spacing:.02em;text-transform:uppercase;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:14px;margin:2px 0 0}
+.note{background:var(--chip);border-radius:var(--r);padding:10px 12px;font-size:14px}
+.note.warn{color:var(--warn)}
+.days{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.day{flex:0 0 auto;min-width:62px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--ink);font:inherit;text-align:center;cursor:pointer}
+.day small{display:block;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.day b{font:700 22px/1.1 var(--display)}
+.day[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.day[aria-pressed=true] small{color:inherit;opacity:.85}
+.day:disabled{opacity:.45;cursor:not-allowed}
+.horses{display:flex;flex-direction:column;gap:12px}
+.horse{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px}
+.hhead{display:flex;align-items:center;gap:12px}
+.badge{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 20px var(--display);color:#fff;flex:0 0 auto}
+.hname{flex:1;min-width:0}
+.hname b{font:700 22px/1 var(--display);letter-spacing:.02em;text-transform:uppercase}
+.hname span{display:block;color:var(--muted);font-size:13px}
+.count{font-size:13px;color:var(--muted);white-space:nowrap}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.slot{padding:10px 4px;border-radius:8px;border:1px solid var(--brand);background:transparent;color:var(--brand);font:600 15px var(--body);font-variant-numeric:tabular-nums;cursor:pointer}
+.slot:hover{background:var(--brand);color:var(--brand-ink)}
+.slot.taken{border-color:var(--line);color:var(--muted);text-decoration:line-through;cursor:not-allowed;background:transparent}
+.empty{color:var(--muted);font-size:14px}
+button.btn,a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border-radius:8px;border:1px solid var(--brand);background:var(--brand);color:var(--brand-ink);font:600 15px var(--body);cursor:pointer;text-decoration:none}
+button.btn.ghost{background:transparent;color:var(--brand)}
+button.btn.danger{background:transparent;border-color:var(--warn);color:var(--warn)}
+button.btn.sm{padding:6px 10px;font-size:13px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0;padding-top:0}
+.row .t{font:700 20px/1.1 var(--display);width:74px;flex:0 0 auto;font-variant-numeric:tabular-nums}
+.row .d{flex:1;min-width:0}
+.row .d b{display:block}
+.row .d span{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.row .a{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--chip);color:var(--ink)}
+.pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.stat b{display:block;font:700 26px/1 var(--display);font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.tabs{display:flex;gap:6px;overflow-x:auto}
+.tabs button{flex:0 0 auto;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 14px var(--body);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gridwrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+table.grid{border-collapse:collapse;width:100%;font-size:13px}
+table.grid th,table.grid td{border-bottom:1px solid var(--line);padding:6px;text-align:center;white-space:nowrap}
+table.grid th:first-child,table.grid td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);font-weight:600}
+table.grid tr:last-child td{border-bottom:0}
+.cell{width:58px;padding:7px 0;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--ok);font:600 12px var(--body);cursor:pointer}
+.cell.off{background:var(--chip);color:var(--muted)}
+.cell.bk{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+form.f{display:flex;flex-direction:column;gap:12px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld label,.lbl{font-size:13px;font-weight:600}
+.fld small{color:var(--muted);font-size:12px}
+input,select,textarea{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:100%}
+input[type=checkbox]{width:auto}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px}
+.wk{display:flex;gap:6px;flex-wrap:wrap}
+.wk label{display:flex;gap:4px;align-items:center;padding:5px 9px;border:1px solid var(--line);border-radius:999px;font-size:13px}
+fieldset{border:1px solid var(--line);border-radius:var(--r);padding:12px;margin:0;display:flex;flex-direction:column;gap:12px}
+legend{font:700 16px var(--display);text-transform:uppercase;letter-spacing:.04em;padding:0 6px}
+dialog{border:0;border-radius:14px;padding:0;width:min(520px,calc(100vw - 24px));background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.sheet{padding:18px;display:flex;flex-direction:column;gap:14px}
+.sheet .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.ref{font:700 30px/1 var(--display);letter-spacing:.08em;color:var(--accent)}
+.promo{border-left:4px solid var(--accent);background:var(--chip);border-radius:6px;padding:10px 12px;font-size:14px}
+.err{color:var(--warn);font-size:14px;min-height:1em}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:0 16px 24px}
+ul.plain{margin:0;padding-left:18px;font-size:14px;color:var(--muted)}
+.ur{direction:rtl;text-align:right;font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq","Urdu Typesetting",serif;line-height:2.1}
+.ur h3{font-size:22px;margin:0 0 4px;font-family:inherit;line-height:1.9}
+.ur table{width:100%;border-collapse:collapse;margin:10px 0}
+.ur th,.ur td{border:1px solid var(--line);padding:4px 10px;text-align:right;font-size:15px}
+.ur th{background:var(--chip)}
+.ltr{direction:ltr;unicode-bidi:embed;display:inline-block;font-family:var(--body)}
+.poster{text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.poster .qr svg{width:min(260px,70vw);height:auto;background:#fff;padding:10px;border-radius:8px}
+.poster .big{font:700 30px/1.1 var(--display);text-transform:uppercase;letter-spacing:.02em}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tot:first-child{border-top:0}
+@media print{
+  body{background:#fff;color:#000}
+  body *{visibility:hidden}
+  .printable,.printable *{visibility:visible}
+  .printable{position:absolute;left:0;top:0;width:100%;border:0;padding:24px;background:#fff;color:#000}
+  .noprint{display:none!important}
+}
+@media (prefers-reduced-motion:no-preference){.slot,.day,.cell{transition:background .12s,color .12s}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand"><b id="clubName">Saddle Club Rides</b><span id="tagline"></span></div>
+  <nav class="switch" aria-label="View"><a href="#ride" id="navRide">Ride</a><a href="#staff" id="navClub">Staff</a></nav>
+</div></header>
+<div class="wrap"><main id="app"></main></div>
+<footer id="foot"></footer>
+<dialog id="dlg"><div class="sheet" id="sheet"></div></dialog>
+
+<script>
+"use strict";
+/* ============================================================
+   Saddle Club Rides, by StayNest. Prototype v0.2
+   Data model (generic on purpose, so the same engine can serve other
+   bookable experiences): venue config -> resources (horses) -> slot
+   template -> bookings + blocks. Everything a club would want to change
+   lives in `config` and is editable from the Club > Settings screen.
+   Storage sits behind the `Store` adapter: this prototype keeps data in
+   the browser; a hosted version swaps in a shared backend without
+   touching the screens.
+   ============================================================ */
+const KEY="saddleclub.v1", MEKEY="saddleclub.me", UNLOCK="saddleclub.unlock", PKEY="saddleclub.private", RKEY="saddleclub.rider";
+const UR_NAMES={thunder:"تھنڈر",dazy:"ڈیزی",kashmiri:"کشمیری",sultan:"سلطان",rockey:"راکی"};
+const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const DEFAULTS=()=>({v:1,
+  config:{clubName:"Saddle Club Rides",tagline:"Book your ride, pick your horse",resourceLabel:"Horse",resourceLabelPlural:"Horses",
+    openTime:"14:30",closeTime:"17:00",slotMinutes:30,openDays:[0,1,2,3,4,5,6],horizonDays:14,leadMinutes:30,
+    maxPerPhonePerDay:6,showTaken:true,rev:4,riderCancelHours:2,price:3000,currency:"PKR",payNote:"Pay StayNest before the ride",
+    hostWhatsApp:"923115605858",clubWhatsApp:"",appUrl:"",
+    clubPhone:"",pin:"1234",promoOn:true,promoTitle:"Coming from another city?",
+    promoText:"Stay at StayNest guest house in Jubilee Town, Lahore, and make a weekend of it.",promoContact:"StayNest: +92 311 5605858"},
+  horses:[["thunder","Thunder","#3b3f46"],["dazy","Dazy","#a8741f"],["kashmiri","Kashmiri","#6b4a2f"],["sultan","Sultan","#1f4d38"],["rockey","Rockey","#7a2e2e"]]
+    .map(([id,name,color])=>({id,name,nameUr:UR_NAMES[id]||"",color,level:"All levels",note:"",active:true})),
+  bookings:{},blocks:{}});
+
+/* ---------- storage adapter ---------- */
+const Store={
+  load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1){const d=DEFAULTS(),old=s.config||{};s.config=Object.assign(d.config,old);if(!(old.rev>=2)){s.config.showTaken=true}
+      if(!(old.rev>=3)){Object.assign(s.config,{price:d.config.price,payNote:d.config.payNote,maxPerPhonePerDay:d.config.maxPerPhonePerDay,rev:3})} /* StayNest sells the ride to guests at its own price */
+      if(!(old.rev>=4)){Object.assign(s.config,{openTime:d.config.openTime,closeTime:d.config.closeTime,rev:4})} /* club staff, 27 Dec: rides run 2:30 PM to 5:00 PM */
+      s.horses.forEach(h=>{if(h.nameUr==null)h.nameUr=UR_NAMES[h.id]||""});return s}}catch(e){}
+    const d=DEFAULTS();if(location.protocol==="file:")seed(d); /* example bookings only in the offline demo copy, never on the public page */ return d},
+  save(s){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}},
+  onChange(fn){window.addEventListener("storage",e=>{if(e.key===KEY)fn()})}
+};
+let S;
+const save=()=>{Store.save(S);render()};
+/* figures only StayNest should see (what the club is paid). Kept in this browser, never in the page code. */
+const priv=()=>{try{return Object.assign({clubRate:0,settled:{}},JSON.parse(localStorage.getItem(PKEY))||{})}catch(e){return{clubRate:0,settled:{}}}};
+const setPriv=o=>{try{localStorage.setItem(PKEY,JSON.stringify(o))}catch(e){}};
+const mine=()=>{try{return JSON.parse(localStorage.getItem(MEKEY))||[]}catch(e){return[]}};
+const setMine=a=>{try{localStorage.setItem(MEKEY,JSON.stringify(a))}catch(e){}};
+
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const today=()=>iso(new Date());
+const fromIso=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const mins=t=>{const[h,m]=t.split(":").map(Number);return h*60+m};
+const t12=t=>{let[h,m]=t.split(":").map(Number);const ap=h>=12?"PM":"AM";h=h%12||12;return h+":"+pad(m)+" "+ap};
+const longDate=s=>fromIso(s).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
+const slotsOf=()=>{const c=S.config,out=[];const step=Math.max(5,+c.slotMinutes||30);
+  for(let m=mins(c.openTime);m+step<=mins(c.closeTime);m+=step)out.push(pad(Math.floor(m/60))+":"+pad(m%60));return out};
+const bid=(d,h,t)=>d+"_"+h+"_"+t.replace(":","");
+const horse=id=>S.horses.find(h=>h.id===id);
+const activeHorses=()=>S.horses.filter(h=>h.active);
+const isOpenDay=d=>S.config.openDays.includes(fromIso(d).getDay());
+const blocked=(d,h,t)=>!!(S.blocks[d+"|"+h+"|*"]||S.blocks[d+"|"+h+"|"+t]);
+const isPast=(d,t,lead)=>{if(d<today())return true;if(d>today())return false;const n=new Date();return mins(t)<n.getHours()*60+n.getMinutes()+lead};
+/* state of one slot: "open" | "booked" | "blocked" | "past" | "closed" */
+function slotState(d,h,t,forClub){
+  if(S.bookings[bid(d,h,t)])return"booked";
+  if(!isOpenDay(d))return"closed";
+  if(blocked(d,h,t))return"blocked";
+  if(isPast(d,t,forClub?-(+S.config.slotMinutes):+S.config.leadMinutes))return"past";
+  return"open"}
+const refCode=()=>{const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s};
+function seed(d){ /* three example bookings so the first screen shows a working day */
+  const t=iso(new Date());[["thunder","14:30"],["sultan","15:30"],["dazy","16:00"]].forEach(([h,tm])=>{
+    d.bookings[t+"_"+h+"_"+tm.replace(":","")]={id:t+"_"+h+"_"+tm.replace(":",""),date:t,time:tm,horseId:h,name:"Sample booking",phone:"",notes:"Example entry. Clear it from Club > Settings.",status:"booked",source:"sample",ref:"SAMPL",createdAt:Date.now()}})}
+
+/* ---------- routing and view state ---------- */
+S=Store.load();
+/* open on the first day that still has a free time, so the first screen is never a dead end */
+function firstBookable(){const b=new Date();for(let i=0;i<Math.max(1,+S.config.horizonDays);i++){const d=iso(new Date(b.getFullYear(),b.getMonth(),b.getDate()+i));
+  if(isOpenDay(d)&&activeHorses().some(x=>slotsOf().some(t=>slotState(d,x.id,t)==="open")))return d}return today()}
+const V={date:firstBookable(),clubTab:"schedule",clubDate:today()};
+const route=()=>(location.hash==="#club"||location.hash==="#staff")?"club":"ride";
+window.addEventListener("hashchange",render);
+Store.onChange(()=>{S=Store.load();render()});
+
+function render(){
+  const c=S.config;$("clubName").textContent=c.clubName;$("tagline").textContent=c.tagline;document.title=c.clubName;
+  const r=route();$("navRide").toggleAttribute("aria-current",false);$("navClub").toggleAttribute("aria-current",false);
+  $(r==="club"?"navClub":"navRide").setAttribute("aria-current","page");
+  $("app").innerHTML=r==="club"?clubView():riderView();
+  $("foot").textContent="Saddle Club Rides, by StayNest. Send your booking to StayNest on WhatsApp to confirm it.";
+  if(r==="club"&&unlocked()&&V.clubTab==="qr")drawQR();
+}
+
+/* ============================================================ RIDER */
+function dayStrip(sel,act,n){
+  let h='<div class="days" role="group" aria-label="Choose a day">';const base=new Date();
+  for(let i=0;i<n;i++){const d=new Date(base.getFullYear(),base.getMonth(),base.getDate()+i),s=iso(d),open=S.config.openDays.includes(d.getDay());
+    h+=`<button class="day" data-act="${act}" data-date="${s}" aria-pressed="${s===sel}" ${open?"":"disabled title=\"Closed\""}><small>${i===0?"Today":WD[d.getDay()]}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString(undefined,{month:"short"})}</small></button>`}
+  return h+"</div>"}
+function riderView(){
+  const c=S.config,sl=slotsOf();if(!isOpenDay(V.date)){const n=nextOpen();if(n)V.date=n}
+  let h=`<div><h2>${esc(longDate(V.date))}</h2><p class="sub">Rides run ${t12(c.openTime)} to ${t12(c.closeTime)}, ${+c.slotMinutes} minutes each.${+c.price?` ${esc(c.currency)} ${(+c.price).toLocaleString()} per ride. ${esc(c.payNote)}.`:""}</p></div>`;
+  h+=dayStrip(V.date,"day",Math.max(1,+c.horizonDays));
+  const my=mine().map(id=>S.bookings[id]).filter(b=>b&&b.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  if(my.length){h+=`<div class="card"><h2>Your rides</h2><div class="rows" style="margin-top:10px">`+my.map(b=>{
+      const hrs=(fromIso(b.date).getTime()+mins(b.time)*6e4-Date.now())/36e5,can=hrs>=+c.riderCancelHours;
+      return`<div class="row"><div class="t">${t12(b.time)}</div><div class="d"><b>${esc(horse(b.horseId)?.name||"Horse")}</b><span>${esc(longDate(b.date))} · Ref ${esc(b.ref)}</span></div><div class="a">${can?`<button class="btn danger sm" data-act="cancelMine" data-id="${b.id}">Cancel</button>`:`<span class="pill">Message StayNest to change</span>`}</div></div>`}).join("")+"</div>"+
+      [...new Set(my.map(b=>b.date))].map(d=>`<div style="margin-top:10px"><a class="btn" target="_blank" rel="noopener" href="${esc(wa(c.hostWhatsApp,guestMsg(d)))}">Send ${esc(fromIso(d).toLocaleDateString(undefined,{day:"numeric",month:"short"}))} booking to StayNest on WhatsApp</a></div>`).join("")+"</div>"}
+  const hs=activeHorses();
+  if(!hs.length)return h+`<p class="note">No ${esc(c.resourceLabelPlural.toLowerCase())} are listed yet.</p>`;
+  h+='<div class="horses">';
+  for(const x of hs){
+    const st=sl.map(t=>[t,slotState(V.date,x.id,t)]),open=st.filter(s=>s[1]==="open");
+    const shown=c.showTaken?st.filter(s=>s[1]==="open"||s[1]==="booked"):open;
+    h+=`<section class="horse"><div class="hhead"><div class="badge" style="background:${esc(x.color)}" aria-hidden="true">${esc(x.name[0]||"?")}</div><div class="hname"><b>${esc(x.name)}</b><span>${esc(x.level)}${x.note?" · "+esc(x.note):""}</span></div><div class="count">${open.length} open</div></div>`;
+    h+=shown.length&&open.length?`<div class="slots">${shown.map(([t,s])=>s==="open"?`<button class="slot" data-act="book" data-h="${x.id}" data-t="${t}">${t12(t)}</button>`:`<button class="slot taken" disabled aria-label="${t12(t)} taken">${t12(t)}</button>`).join("")}</div>`
+      :`<p class="empty">${blocked(V.date,x.id,"*")?esc(x.name)+" is resting on this day.":"No open times left. Try another "+esc(c.resourceLabel.toLowerCase())+" or day."}</p>`;
+    h+="</section>"}
+  return h+"</div>"}
+const money=n=>S.config.currency+" "+Math.round(n).toLocaleString();
+const wa=(num,text)=>"https://wa.me/"+String(num||"").replace(/[^0-9]/g,"")+"?text="+encodeURIComponent(text);
+function myRidesOn(d){return mine().map(id=>S.bookings[id]).filter(b=>b&&b.date===d).sort((a,b)=>a.time.localeCompare(b.time))}
+function guestMsg(d){const l=myRidesOn(d);if(!l.length)return"";const c=S.config;
+  return [c.clubName+" booking","Name: "+l[0].name,"Mobile: "+l[0].phone,"Date: "+longDate(d)]
+    .concat(l.map(b=>t12(b.time)+"  "+(horse(b.horseId)?.name||"")+"  (Ref "+b.ref+")"+(b.name!==l[0].name?"  rider: "+b.name:"")))
+    .concat(["Rides: "+l.length+(+c.price?", total "+money(l.length*c.price):"")]).join("\n")}
+function nextOpen(){const b=new Date();for(let i=0;i<Math.max(1,+S.config.horizonDays);i++){const d=iso(new Date(b.getFullYear(),b.getMonth(),b.getDate()+i));if(isOpenDay(d))return d}return null}
+
+function openSheet(html){$("sheet").innerHTML=html;const d=$("dlg");if(!d.open)d.showModal()}
+const closeSheet=()=>{const d=$("dlg");if(d.open)d.close()};
+const lastRider=()=>{try{return Object.assign({name:"",phone:""},JSON.parse(localStorage.getItem(RKEY))||{})}catch(e){return{name:"",phone:""}}};
+function bookSheet(hid,t,date,club){
+  const x=horse(hid),c=S.config;
+  openSheet(`<div><h2>${esc(x.name)} · ${t12(t)}</h2><p class="sub">${esc(longDate(date))}${+c.price?` · ${esc(c.currency)} ${(+c.price).toLocaleString()}`:""}</p></div>
+  <form class="f" id="bf" data-h="${hid}" data-t="${t}" data-date="${date}" data-club="${club?1:""}">
+    <div class="fld"><label for="bn">Rider name</label><input id="bn" required maxlength="60" autocomplete="name" value="${club?"":esc(lastRider().name)}"></div>
+    <div class="fld"><label for="bp">Mobile number</label><input id="bp" ${club?"":"required"} inputmode="tel" maxlength="20" autocomplete="tel" placeholder="03xx xxxxxxx" value="${club?"":esc(lastRider().phone)}"><small>${club?"Optional.":"StayNest uses it only to confirm or change your ride. Booking for a family? Use the same number and book one horse per rider."}</small></div>
+    <div class="fld"><label for="bx">Note for the club (optional)</label><input id="bx" maxlength="120" placeholder="First time rider, child, etc."></div>
+    <div class="err" id="be" role="alert"></div>
+    <div class="acts"><button type="button" class="btn ghost" data-act="close">Back</button><button class="btn">${club?"Add booking":"Confirm ride"}</button></div>
+  </form>`);$("bn").focus()}
+function submitBooking(f){
+  const d=f.dataset.date,h=f.dataset.h,t=f.dataset.t,club=!!f.dataset.club,c=S.config;
+  const name=$("bn").value.trim(),phone=$("bp").value.replace(/[^\d+]/g,""),notes=$("bx").value.trim();
+  S=Store.load(); /* re-read so a slot taken in another tab is seen */
+  const st=slotState(d,h,t,club);
+  if(!name)return $("be").textContent="Enter the rider's name.";
+  if(!club&&phone.length<10)return $("be").textContent="Enter a valid mobile number, for example 0311 5605858.";
+  if(st!=="open"){render();return $("be").textContent=st==="booked"?"This time was just taken. Go back and pick another.":"This time is no longer available. Go back and pick another."}
+  if(!club&&+c.maxPerPhonePerDay&&Object.values(S.bookings).filter(b=>b.date===d&&b.phone===phone).length>=+c.maxPerPhonePerDay)
+    return $("be").textContent=`This number already has ${c.maxPerPhonePerDay} rides on this day. Call the club for more.`;
+  const id=bid(d,h,t),b={id,date:d,time:t,horseId:h,name,phone,notes,status:"booked",source:club?"club":"rider",ref:refCode(),createdAt:Date.now()};
+  S.bookings[id]=b;if(!club){setMine(mine().concat(id));try{localStorage.setItem(RKEY,JSON.stringify({name,phone:$("bp").value.trim()}))}catch(e){}}save();
+  if(club)return closeSheet();
+  const n=myRidesOn(d).length;
+  openSheet(`<div><h2>Ride reserved</h2><p class="sub">${esc(horse(h).name)} · ${t12(t)} · ${esc(longDate(d))}</p></div>
+    <div><div class="lbl">Your booking reference</div><div class="ref">${esc(b.ref)}</div></div>
+    <p style="margin:0"><b>One more step:</b> send the booking to StayNest on WhatsApp so we can confirm it and arrange your visit to the club.${+c.price?` ${money(c.price)} per ride${n>1?", "+money(n*c.price)+" for your "+n+" rides on this day":""}. ${esc(c.payNote)}.`:""}</p>
+    <div><a class="btn" target="_blank" rel="noopener" href="${esc(wa(c.hostWhatsApp,guestMsg(d)))}">Send to StayNest on WhatsApp</a></div>
+    ${c.promoOn?`<div class="promo"><b>${esc(c.promoTitle)}</b><br>${esc(c.promoText)}<br><b>${esc(c.promoContact)}</b></div>`:""}
+    <div class="acts"><button class="btn ghost" data-act="close">Book another horse</button></div>`)}
+
+/* ============================================================ CLUB */
+const unlocked=()=>{try{return sessionStorage.getItem(UNLOCK)==="1"}catch(e){return V.unlocked}};
+function clubView(){
+  if(!unlocked())return`<div class="card"><h2>StayNest staff</h2><p class="sub">Enter the staff PIN to manage bookings, the club sheet and settlement.</p>
+    <form class="f" id="pf" style="margin-top:12px"><div class="fld"><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off"></div><div class="err" id="pe" role="alert"></div><div><button class="btn">Open staff view</button></div></form></div>`;
+  const tabs=[["schedule","Schedule"],["avail","Availability"],["sheet","Club sheet"],["settle","Settlement"],["qr","QR code"],["horses",S.config.resourceLabelPlural],["settings","Settings"]];
+  let h=`<div class="tabs" role="group" aria-label="Club sections">${tabs.map(([k,l])=>`<button data-act="tab" data-tab="${k}" aria-pressed="${V.clubTab===k}">${esc(l)}</button>`).join("")}</div>`;
+  return h+({schedule:clubSchedule,avail:clubAvail,sheet:clubSheet,settle:clubSettle,qr:clubQR,horses:clubHorses,settings:clubSettings}[V.clubTab])()}
+function dayStats(d){const hs=activeHorses(),sl=slotsOf();let cap=0,bk=0,open=0;
+  for(const x of hs)for(const t of sl){const s=slotState(d,x.id,t,true);if(s==="booked"){bk++;cap++}else if(s==="open"||s==="past"){cap++;if(s==="open")open++}}
+  return{cap,bk,open,rest:hs.filter(x=>blocked(d,x.id,"*")).length}}
+function clubSchedule(){
+  const d=V.clubDate,s=dayStats(d),list=Object.values(S.bookings).filter(b=>b.date===d).sort((a,b)=>a.time.localeCompare(b.time)||a.horseId.localeCompare(b.horseId));
+  const lab={booked:["Booked",""],arrived:["Arrived","ok"],done:["Completed","ok"],noshow:["No show","warn"]};
+  let h=dayStrip(d,"cday",Math.max(1,+S.config.horizonDays))+`<div><h2>${esc(longDate(d))}</h2></div>
+  <div class="stats"><div class="stat"><b>${s.bk}</b><span>Booked</span></div><div class="stat"><b>${s.open}</b><span>Open</span></div><div class="stat"><b>${s.cap?Math.round(s.bk/s.cap*100):0}%</b><span>Filled</span></div></div>
+  <div><button class="btn" data-act="walkin">Add a booking</button></div><div class="card">`;
+  h+=list.length?`<div class="rows">${list.map(b=>`<div class="row"><div class="t">${t12(b.time)}</div><div class="d"><b>${esc(horse(b.horseId)?.name||b.horseId)} · ${esc(b.name)}</b><span>${b.phone?esc(b.phone)+" · ":""}Ref ${esc(b.ref)}${b.source==="club"?" · added by club":""}</span>${b.notes?`<span>${esc(b.notes)}</span>`:""}<span class="pill ${lab[b.status][1]}" style="margin-top:4px;align-self:flex-start;display:inline-block">${lab[b.status][0]}</span></div>
+    <div class="a"><select aria-label="Status for ${esc(b.name)}" data-act="status" data-id="${b.id}" style="width:auto;padding:5px 6px;font-size:13px">${Object.keys(lab).map(k=>`<option value="${k}" ${k===b.status?"selected":""}>${lab[k][0]}</option>`).join("")}</select><button class="btn danger sm" data-act="cancelClub" data-id="${b.id}">Cancel</button></div></div>`).join("")}</div>`
+    :`<p class="empty" style="margin:0">No bookings for this day yet. When a guest sends a booking on WhatsApp, add it here, then send the club sheet.</p>`;
+  return h+"</div>"}
+function clubAvail(){
+  const d=V.clubDate,sl=slotsOf(),hs=activeHorses();
+  let h=dayStrip(d,"cday",Math.max(1,+S.config.horizonDays))+`<div><h2>Availability · ${esc(longDate(d))}</h2><p class="sub">Tap a time to close or reopen it. Use Rest day to take a ${esc(S.config.resourceLabel.toLowerCase())} off for the whole day.</p></div>
+  <div class="legend"><span>Open = riders can book</span><span>Closed = hidden from riders</span><span>Name = booked</span></div><div class="gridwrap"><table class="grid"><tr><th>${esc(S.config.resourceLabel)}</th>${sl.map(t=>`<th>${t12(t).replace(" ","&nbsp;")}</th>`).join("")}<th>Day</th></tr>`;
+  for(const x of hs){const rest=blocked(d,x.id,"*");
+    h+=`<tr><td>${esc(x.name)}</td>${sl.map(t=>{const b=S.bookings[bid(d,x.id,t)];
+      if(b)return`<td><button class="cell bk" data-act="showBk" data-id="${b.id}" title="${esc(b.name)}">${esc(b.name.split(" ")[0].slice(0,7))}</button></td>`;
+      const off=blocked(d,x.id,t);return`<td><button class="cell ${off?"off":""}" data-act="toggle" data-h="${x.id}" data-t="${t}" ${rest?"disabled":""} aria-label="${esc(x.name)} ${t12(t)} ${off?"closed":"open"}">${off?"Closed":"Open"}</button></td>`}).join("")}
+      <td><button class="btn ${rest?"":"ghost"} sm" data-act="rest" data-h="${x.id}">${rest?"Resting":"Rest day"}</button></td></tr>`}
+  return h+"</table></div>"}
+/* ---- Urdu sheet for the club: what is booked, never what the guest pays ---- */
+const tUr=t=>{const[h,m]=t.split(":").map(Number);return(h<12?"صبح":h<16?"دوپہر":"شام")+" "+(h%12||12)+":"+pad(m)};
+const dUr=d=>{try{return fromIso(d).toLocaleDateString("ur-PK",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}catch(e){return d}};
+const hUr=id=>{const x=horse(id);return x?(x.nameUr||x.name):id};
+const sheetRows=d=>Object.values(S.bookings).filter(b=>b.date===d&&b.source!=="sample"&&b.status!=="noshow").sort((a,b)=>a.time.localeCompare(b.time)||a.horseId.localeCompare(b.horseId));
+function sheetText(d){const l=sheetRows(d);return["السلام علیکم","StayNest کی جانب سے بکنگ کی اطلاع","تاریخ: "+dUr(d),""].concat(l.map((b,i)=>(i+1)+". "+tUr(b.time)+" | گھوڑا: "+hUr(b.horseId)+" | سوار: "+b.name)).concat(["","کل سواریاں: "+l.length,"براہِ کرم یہ گھوڑے ان اوقات کے لیے تیار رکھیں۔ شکریہ۔"]).join("\n")}
+function clubSheet(){
+  const d=V.clubDate,l=sheetRows(d),c=S.config;
+  let h=dayStrip(d,"cday",Math.max(1,+c.horizonDays))+`<div><h2>Club sheet · ${esc(longDate(d))}</h2><p class="sub">An Urdu notice of the day's rides for the club staff. It shows times, horses and riders only, never what guests pay.</p></div>`;
+  if(!l.length)return h+`<p class="note">No bookings on this day to send.</p>`;
+  h+=`<div class="card printable ur" id="urSheet"><h3>${esc(c.clubName==="Saddle Club Rides"?"سیڈل کلب":c.clubName)}: بکنگ کی اطلاع</h3>
+    <div>StayNest کی جانب سے · تاریخ: ${esc(dUr(d))}</div>
+    <table><tr><th>نمبر</th><th>وقت</th><th>گھوڑا</th><th>سوار</th></tr>${l.map((b,i)=>`<tr><td>${i+1}</td><td>${esc(tUr(b.time))}</td><td>${esc(hUr(b.horseId))}</td><td>${esc(b.name)}</td></tr>`).join("")}</table>
+    <div>کل سواریاں: ${l.length}</div><div>براہِ کرم یہ گھوڑے ان اوقات کے لیے تیار رکھیں۔ شکریہ۔</div>
+    <div>رابطہ: <span class="ltr">+${esc(String(c.hostWhatsApp).replace(/[^0-9]/g,""))}</span></div></div>
+  <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="printPage">Save as PDF or print</button><a class="btn ghost" style="border:1px solid var(--brand);color:var(--brand);background:transparent" target="_blank" rel="noopener" href="${esc(wa(c.clubWhatsApp,sheetText(d)))}">Send as WhatsApp message</a><button class="btn ghost" data-act="copySheet">Copy message</button></div>
+  <div class="err" id="she"></div><p class="sub">To send a PDF: choose Save as PDF in the print window, then attach the file in WhatsApp.</p>`;
+  return h}
+/* ---- settlement with the club: StayNest eyes only ---- */
+function clubSettle(){
+  const P=priv(),c=S.config,by={};
+  for(const b of Object.values(S.bookings)){if(b.source==="sample"||b.status==="noshow")continue;(by[b.date]=by[b.date]||[]).push(b)}
+  const days=Object.keys(by).sort().reverse();let open=0,openN=0;
+  let h=`<div><h2>Settlement with the club</h2><p class="sub">For StayNest only. Guests pay StayNest; the club is paid in bulk after the rides. The club rate is saved in this browser and is not part of the public page.</p></div>
+  <form class="f card" id="rf"><div class="two"><div class="fld"><label for="rate">What StayNest pays the club per ride (${esc(c.currency)})</label><input id="rate" type="number" min="0" value="${+P.clubRate||""}" placeholder="Enter the agreed rate"></div>
+  <div class="fld"><span class="lbl">Guest price per ride</span><div style="padding:9px 0">${money(c.price)} <small style="color:var(--muted)">(change in Settings)</small></div></div></div><div><button class="btn sm">Save rate</button></div></form>`;
+  if(!days.length)return h+`<p class="note">No rides to settle yet.</p>`;
+  h+=`<div class="card"><div class="rows">`+days.map(d=>{const n=by[d].length,st=!!P.settled[d],due=n*(+P.clubRate||0);if(!st&&d<=today()){open+=due;openN+=n}
+    return`<div class="row"><div class="d"><b>${esc(longDate(d))}</b><span>${n} ride${n>1?"s":""} · guests ${money(n*c.price)} · club ${money(due)} · margin ${money(n*c.price-due)}</span></div><div class="a"><button class="btn ${st?"":"ghost"} sm" data-act="settle" data-date="${d}">${st?"Paid to club":"Mark paid"}</button></div></div>`}).join("")+`</div></div>`;
+  return h+`<div class="card"><div class="tot"><span>Rides ridden and not yet paid to the club</span><b>${openN}</b></div><div class="tot"><span>Amount to pay the club</span><b>${money(open)}</b></div></div>`}
+/* ---- QR code for guests ---- */
+const appLink=()=>S.config.appUrl||(location.protocol.startsWith("http")?location.href.split("#")[0]:"");
+function clubQR(){
+  const u=appLink();
+  return`<div><h2>QR code for guests</h2><p class="sub">Guests scan it to open the booking page. Print it for the guest house, or share the image.</p></div>
+  <form class="f card noprint" id="qf"><div class="fld"><label for="qurl">Booking page link</label><input id="qurl" type="url" value="${esc(u)}" placeholder="https://..."><small>${u?"":"This copy is a file on a computer, so there is no link yet. Paste the published link here."}</small></div><div><button class="btn sm">Update QR code</button></div></form>
+  <div class="card printable poster"><div class="big">Book a horse ride</div><div class="ur" style="text-align:center;font-size:22px">گھڑ سواری بک کریں</div><div class="qr" id="qrbox"></div><div>Scan with your phone camera</div><div style="font-size:13px;overflow-wrap:anywhere">${esc(u)}</div><div style="font-size:13px">${esc(S.config.clubName)}, by StayNest</div></div>
+  <div class="noprint"><button class="btn" data-act="printPage">Print or save as PDF</button></div>`}
+function drawQR(){const el=$("qrbox"),u=appLink();if(!el)return;
+  if(!u){el.textContent="Add the booking page link above to create the code.";return}
+  if(typeof qrcode!=="function"){el.textContent="The QR code needs an internet connection to load. Reload the page when online.";return}
+  try{const q=qrcode(0,"M");q.addData(u);q.make();el.innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){el.textContent="This link is too long for a QR code."}}
+function clubHorses(){
+  const L=S.config.resourceLabel;
+  return`<div><h2>${esc(S.config.resourceLabelPlural)}</h2><p class="sub">Riders see only the active ones.</p></div><div class="card"><div class="rows">${S.horses.map(x=>`<div class="row"><div class="badge" style="background:${esc(x.color)}" aria-hidden="true">${esc(x.name[0]||"?")}</div><div class="d"><b>${esc(x.name)}</b><span>${esc(x.level)}${x.note?" · "+esc(x.note):""}</span><span class="pill ${x.active?"ok":""}" style="display:inline-block;margin-top:4px">${x.active?"Active":"Hidden"}</span></div><div class="a"><button class="btn ghost sm" data-act="editHorse" data-h="${x.id}">Edit</button></div></div>`).join("")}</div></div>
+  <div><button class="btn" data-act="editHorse" data-h="">Add a ${esc(L.toLowerCase())}</button></div>`}
+function horseSheet(id){
+  const x=horse(id)||{id:"",name:"",nameUr:"",level:"All levels",note:"",color:"#1f4d38",active:true},L=S.config.resourceLabel;
+  openSheet(`<h2>${id?"Edit "+esc(x.name):"Add a "+esc(L.toLowerCase())}</h2><form class="f" id="hf" data-h="${esc(id)}">
+    <div class="two"><div class="fld"><label for="hn">Name</label><input id="hn" required maxlength="30" value="${esc(x.name)}"></div><div class="fld"><label for="hu">Name in Urdu (for the club sheet)</label><input id="hu" maxlength="30" dir="rtl" value="${esc(x.nameUr||"")}"></div></div>
+    <div class="two"><div class="fld"><label for="hl">Suitable for</label><select id="hl">${["All levels","Beginners","Children","Intermediate","Experienced riders"].map(o=>`<option ${o===x.level?"selected":""}>${o}</option>`).join("")}</select></div>
+    <div class="fld"><label for="hc">Badge colour</label><input id="hc" type="color" value="${esc(x.color)}" style="padding:2px;height:42px"></div></div>
+    <div class="fld"><label for="ho">Short description (optional)</label><input id="ho" maxlength="80" value="${esc(x.note)}" placeholder="Calm grey mare, good for first rides"></div>
+    <label class="chk"><input type="checkbox" id="ha" ${x.active?"checked":""}> Show to riders</label>
+    <div class="err" id="he" role="alert"></div>
+    <div class="acts">${id?`<button type="button" class="btn danger" data-act="delHorse" data-h="${esc(id)}">Remove</button>`:""}<button type="button" class="btn ghost" data-act="close">Back</button><button class="btn">Save</button></div></form>`)}
+function clubSettings(){
+  const c=S.config,v=k=>esc(c[k]);
+  return`<div><h2>Settings</h2><p class="sub">Everything riders see is driven from here. Changes apply as soon as you save.</p></div>
+  <form class="f" id="sf">
+   <fieldset><legend>Names and contacts</legend>
+    <div class="two"><div class="fld"><label for="s_clubName">Name shown to guests</label><input id="s_clubName" value="${v("clubName")}" maxlength="40"></div>
+    <div class="fld"><label for="s_tagline">Tagline</label><input id="s_tagline" value="${v("tagline")}" maxlength="60"></div></div>
+    <div class="two"><div class="fld"><label for="s_hostWhatsApp">StayNest WhatsApp (guests send bookings here)</label><input id="s_hostWhatsApp" value="${v("hostWhatsApp")}" maxlength="20" inputmode="tel"><small>Country code first, no plus sign: 923115605858</small></div>
+    <div class="fld"><label for="s_clubWhatsApp">Club staff WhatsApp (for the club sheet)</label><input id="s_clubWhatsApp" value="${v("clubWhatsApp")}" maxlength="20" inputmode="tel"><small>Leave empty to choose the contact in WhatsApp.</small></div></div>
+    <div class="two"><div class="fld"><label for="s_clubPhone">Phone shown to guests (optional)</label><input id="s_clubPhone" value="${v("clubPhone")}" maxlength="24"></div>
+    <div class="fld"><label for="s_pin">Staff PIN</label><input id="s_pin" value="${v("pin")}" maxlength="8" inputmode="numeric"></div></div>
+    <div class="two"><div class="fld"><label for="s_resourceLabel">What you book (singular)</label><input id="s_resourceLabel" value="${v("resourceLabel")}" maxlength="20"></div>
+    <div class="fld"><label for="s_resourceLabelPlural">Plural</label><input id="s_resourceLabelPlural" value="${v("resourceLabelPlural")}" maxlength="20"></div></div>
+   </fieldset>
+   <fieldset><legend>Riding hours</legend>
+    <div class="two"><div class="fld"><label for="s_openTime">First ride starts</label><input id="s_openTime" type="time" value="${v("openTime")}"></div>
+    <div class="fld"><label for="s_closeTime">Last ride ends</label><input id="s_closeTime" type="time" value="${v("closeTime")}"></div>
+    <div class="fld"><label for="s_slotMinutes">Ride length (minutes)</label><select id="s_slotMinutes">${[15,20,30,45,60,90].map(n=>`<option ${n==c.slotMinutes?"selected":""}>${n}</option>`).join("")}</select></div></div>
+    <div class="fld"><span class="lbl">Open on</span><div class="wk">${WD.map((w,i)=>`<label><input type="checkbox" class="s_day" value="${i}" ${c.openDays.includes(i)?"checked":""}> ${w}</label>`).join("")}</div></div>
+   </fieldset>
+   <fieldset><legend>Booking rules</legend>
+    <div class="two"><div class="fld"><label for="s_horizonDays">Days ahead riders can book</label><input id="s_horizonDays" type="number" min="1" max="60" value="${v("horizonDays")}"></div>
+    <div class="fld"><label for="s_leadMinutes">Stop bookings this many minutes before a ride</label><input id="s_leadMinutes" type="number" min="0" max="1440" value="${v("leadMinutes")}"></div>
+    <div class="fld"><label for="s_maxPerPhonePerDay">Rides per mobile number per day (0 = no limit)</label><input id="s_maxPerPhonePerDay" type="number" min="0" max="20" value="${v("maxPerPhonePerDay")}"></div>
+    <div class="fld"><label for="s_riderCancelHours">Riders can cancel up to this many hours before</label><input id="s_riderCancelHours" type="number" min="0" max="72" value="${v("riderCancelHours")}"></div></div>
+    <label class="chk"><input type="checkbox" id="s_showTaken" ${c.showTaken?"checked":""}> Show taken times to riders, crossed out (off = taken times are hidden)</label>
+   </fieldset>
+   <fieldset><legend>Price</legend>
+    <div class="two"><div class="fld"><label for="s_price">Price guests pay per ride (0 = do not show)</label><input id="s_price" type="number" min="0" value="${v("price")}"></div>
+    <div class="fld"><label for="s_currency">Currency</label><input id="s_currency" value="${v("currency")}" maxlength="6"></div></div>
+    <div class="fld"><label for="s_payNote">Payment note</label><input id="s_payNote" value="${v("payNote")}" maxlength="80"></div>
+   </fieldset>
+   <fieldset><legend>Stay offer after booking</legend>
+    <label class="chk"><input type="checkbox" id="s_promoOn" ${c.promoOn?"checked":""}> Show the guest house offer on the confirmation screen</label>
+    <div class="fld"><label for="s_promoTitle">Heading</label><input id="s_promoTitle" value="${v("promoTitle")}" maxlength="60"></div>
+    <div class="fld"><label for="s_promoText">Message</label><input id="s_promoText" value="${v("promoText")}" maxlength="160"></div>
+    <div class="fld"><label for="s_promoContact">Contact line</label><input id="s_promoContact" value="${v("promoContact")}" maxlength="60"></div>
+   </fieldset>
+   <div class="err" id="se" role="alert"></div>
+   <div><button class="btn">Save settings</button> <span id="saved" class="pill ok" hidden>Saved</span></div>
+  </form>
+  <fieldset><legend>Data</legend>
+   <p class="sub" style="margin:0">${Object.keys(S.bookings).length} bookings stored in this browser.</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-act="copyData">Copy all data (JSON)</button><button class="btn ghost sm" data-act="clearSamples">Clear sample bookings</button><button class="btn danger sm" data-act="reset">Reset the prototype</button><button class="btn ghost sm" data-act="lock">Lock staff view</button></div>
+   <div class="err" id="de"></div>
+  </fieldset>
+  <fieldset><legend>Not in this prototype yet</legend><ul class="plain"><li>Bookings shared live between phones (needs a database; until then guests send bookings on WhatsApp)</li><li>Rider and staff sign-in in place of the PIN</li><li>WhatsApp or SMS confirmations and reminders</li><li>Online payment and packages</li><li>Listing rides as Airbnb Experiences</li><li>More than one club on the same system</li></ul></fieldset>`}
+function saveSettings(){
+  const c=Object.assign({},S.config),g=k=>$("s_"+k);
+  for(const k of["clubName","tagline","clubPhone","hostWhatsApp","clubWhatsApp","pin","resourceLabel","resourceLabelPlural","openTime","closeTime","currency","payNote","promoTitle","promoText","promoContact"])c[k]=g(k).value.trim();
+  for(const k of["slotMinutes","horizonDays","leadMinutes","maxPerPhonePerDay","riderCancelHours","price"])c[k]=Math.max(0,+g(k).value||0);
+  c.showTaken=g("showTaken").checked;c.promoOn=g("promoOn").checked;
+  c.openDays=[...document.querySelectorAll(".s_day:checked")].map(x=>+x.value);
+  const e=$("se");
+  if(!c.clubName)return e.textContent="Enter the club name.";
+  if(!c.pin)return e.textContent="Enter a staff PIN.";
+  if(!c.openTime||!c.closeTime||mins(c.closeTime)-mins(c.openTime)<c.slotMinutes)return e.textContent="The last ride must end at least one ride length after the first ride starts.";
+  if(!c.openDays.length)return e.textContent="Choose at least one open day.";
+  if(c.horizonDays<1)c.horizonDays=1;
+  /* changing hours can orphan nothing: bookings keep their own time; they still show in the schedule */
+  S.config=c;Store.save(S);render();const s=$("saved");if(s){s.hidden=false;setTimeout(()=>{if(s)s.hidden=true},1800)}}
+
+/* ============================================================ EVENTS */
+function confirmSheet(title,text,act,id,label){openSheet(`<h2>${esc(title)}</h2><p style="margin:0">${esc(text)}</p><div class="acts"><button class="btn ghost" data-act="close">Keep it</button><button class="btn danger" data-act="${act}" data-id="${esc(id)}">${esc(label)}</button></div>`)}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]");if(!b||b.tagName==="SELECT")return;const a=b.dataset.act,d=b.dataset;
+  if(a==="day"){V.date=d.date;render()}
+  else if(a==="cday"){V.clubDate=d.date;render()}
+  else if(a==="tab"){V.clubTab=d.tab;render()}
+  else if(a==="book")bookSheet(d.h,d.t,V.date,false)
+  else if(a==="close")closeSheet()
+  else if(a==="cancelMine"){const k=S.bookings[d.id];if(k)confirmSheet("Cancel this ride?",`${horse(k.horseId)?.name||"Horse"} at ${t12(k.time)} on ${longDate(k.date)} will be released for other riders.`,"doCancelMine",d.id,"Cancel ride")}
+  else if(a==="cancelClub"){const k=S.bookings[d.id];if(k)confirmSheet("Cancel this booking?",`${k.name}, ${horse(k.horseId)?.name||"horse"} at ${t12(k.time)}. The time reopens for riders.`,"doCancel",d.id,"Cancel booking")}
+  else if(a==="doCancel"||a==="doCancelMine"){S=Store.load();delete S.bookings[d.id];if(a==="doCancelMine")setMine(mine().filter(x=>x!==d.id));closeSheet();save()}
+  else if(a==="toggle"){const k=V.clubDate+"|"+d.h+"|"+d.t;if(S.blocks[k])delete S.blocks[k];else S.blocks[k]=true;save()}
+  else if(a==="rest"){const k=V.clubDate+"|"+d.h+"|*";if(S.blocks[k])delete S.blocks[k];else S.blocks[k]=true;save()}
+  else if(a==="showBk"){const k=S.bookings[d.id];if(k)openSheet(`<h2>${esc(horse(k.horseId)?.name||"")} · ${t12(k.time)}</h2><p style="margin:0"><b>${esc(k.name)}</b><br>${k.phone?esc(k.phone)+"<br>":""}Ref ${esc(k.ref)}${k.notes?"<br>"+esc(k.notes):""}</p><div class="acts"><button class="btn danger" data-act="doCancel" data-id="${esc(k.id)}">Cancel booking</button><button class="btn" data-act="close">Close</button></div>`)}
+  else if(a==="walkin"){const dte=V.clubDate,opts=[];for(const x of activeHorses())for(const t of slotsOf())if(slotState(dte,x.id,t,true)==="open")opts.push([x.id,t,x.name+" · "+t12(t)]);
+    if(!opts.length)return openSheet(`<h2>No open times</h2><p style="margin:0">Every time on ${esc(longDate(dte))} is booked, closed or already past.</p><div class="acts"><button class="btn" data-act="close">Close</button></div>`);
+    openSheet(`<h2>Add a booking</h2><p class="sub">${esc(longDate(dte))}</p><div class="fld"><label for="wk">${esc(S.config.resourceLabel)} and time</label><select id="wk">${opts.map(o=>`<option value="${o[0]}|${o[1]}">${esc(o[2])}</option>`).join("")}</select></div><div class="acts"><button class="btn ghost" data-act="close">Back</button><button class="btn" data-act="walkin2">Next</button></div>`)}
+  else if(a==="walkin2"){const[h,t]=$("wk").value.split("|");bookSheet(h,t,V.clubDate,true)}
+  else if(a==="editHorse")horseSheet(d.h)
+  else if(a==="delHorse"){const has=Object.values(S.bookings).some(k=>k.horseId===d.h&&k.date>=today());
+    if(has)return $("he").textContent="This one has upcoming bookings. Cancel them first, or untick Show to riders.";
+    S.horses=S.horses.filter(x=>x.id!==d.h);closeSheet();save()}
+  else if(a==="copyData"){const txt=JSON.stringify(S,null,1);const done=m=>{$("de").textContent=m};
+    (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>done("Copied. Paste it into a file to keep a backup."),()=>done("Copy is blocked in this browser."))}
+  else if(a==="clearSamples"){for(const k of Object.keys(S.bookings))if(S.bookings[k].source==="sample")delete S.bookings[k];save()}
+  else if(a==="reset")openSheet(`<h2>Reset the prototype?</h2><p style="margin:0">All bookings, closed times, horses and settings in this browser go back to the starting example.</p><div class="acts"><button class="btn ghost" data-act="close">Keep everything</button><button class="btn danger" data-act="doReset">Reset</button></div>`)
+  else if(a==="doReset"){try{localStorage.removeItem(KEY);localStorage.removeItem(MEKEY);localStorage.removeItem(PKEY)}catch(x){}S=Store.load();closeSheet();save()}
+  else if(a==="printPage")window.print()
+  else if(a==="copySheet"){const m=x=>{$("she").textContent=x};(navigator.clipboard?navigator.clipboard.writeText(sheetText(V.clubDate)):Promise.reject()).then(()=>m("Copied. Paste it into WhatsApp."),()=>m("Copy is blocked in this browser. Use the WhatsApp button."))}
+  else if(a==="settle"){const P=priv();if(P.settled[d.date])delete P.settled[d.date];else P.settled[d.date]=true;setPriv(P);render()}
+  else if(a==="lock"){try{sessionStorage.removeItem(UNLOCK)}catch(x){}V.unlocked=false;render()}
+});
+document.addEventListener("change",e=>{const s=e.target.closest("select[data-act=status]");if(s){const k=S.bookings[s.dataset.id];if(k){k.status=s.value;save()}}});
+document.addEventListener("submit",e=>{
+  e.preventDefault();const f=e.target;
+  if(f.id==="bf")submitBooking(f);
+  else if(f.id==="pf"){if($("pin").value===String(S.config.pin)){try{sessionStorage.setItem(UNLOCK,"1")}catch(x){}V.unlocked=true;render()}else $("pe").textContent="That PIN is not right."}
+  else if(f.id==="sf")saveSettings();
+  else if(f.id==="rf"){const P=priv();P.clubRate=Math.max(0,+$("rate").value||0);setPriv(P);render()}
+  else if(f.id==="qf"){S.config.appUrl=$("qurl").value.trim();save()}
+  else if(f.id==="hf"){const name=$("hn").value.trim();if(!name)return $("he").textContent="Enter a name.";
+    let id=f.dataset.h;const dup=S.horses.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase());if(dup)return $("he").textContent="That name is already in the list.";
+    const vals={name,nameUr:$("hu").value.trim(),level:$("hl").value,color:$("hc").value,note:$("ho").value.trim(),active:$("ha").checked};
+    if(id)Object.assign(horse(id),vals);else{id=name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"h";while(horse(id))id+="x";S.horses.push(Object.assign({id},vals))}
+    closeSheet();save()}
+});
+$("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))closeSheet()});
+setInterval(()=>{if(!$("dlg").open&&route()==="ride")render()},60000); /* drop times as they pass */
+render();
+</script>
+</body>
+</html>
