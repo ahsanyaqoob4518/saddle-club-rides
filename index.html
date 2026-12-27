@@ -85,6 +85,16 @@ footer a{color:inherit}
 .traits{display:flex;gap:6px;flex-wrap:wrap}
 .trait{padding:4px 10px;border-radius:999px;background:var(--chip);font-size:13px;font-weight:500}
 .about{margin:0;color:var(--muted);font-size:15px}
+.paytotal{text-align:center;background:var(--chip);border-radius:14px;padding:16px 12px}
+.paytotal span{display:block;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.paytotal b{display:block;font:700 44px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.paytotal small{color:var(--muted);font-size:14px}
+.payacct{border:1px solid var(--line);border-radius:14px}
+.payacct>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 14px;border-top:1px solid var(--line)}
+.payacct>div:first-child{border-top:0}
+.payacct span{font-size:13px;color:var(--muted);white-space:nowrap}
+.payacct b{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.paystep{margin:0;text-align:center;color:var(--muted);font-size:14px}
 .slot.taken{border-color:var(--line);color:var(--muted);text-decoration:line-through;cursor:not-allowed;background:transparent}
 .empty{color:var(--muted);font-size:14px}
 button.btn,a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border-radius:8px;border:1px solid var(--brand);background:var(--brand);color:var(--brand-ink);font:600 15px var(--body);cursor:pointer;text-decoration:none}
@@ -173,7 +183,7 @@ ul.plain{margin:0;padding-left:18px;font-size:14px;color:var(--muted)}
 <script>
 "use strict";
 /* ============================================================
-   Saddle Club Rides, by StayNest. Prototype v0.5
+   Saddle Club Rides, by StayNest. Prototype v0.6
    Data model (generic on purpose, so the same engine can serve other
    bookable experiences): venue config -> resources (horses) -> slot
    template -> bookings + blocks. Everything a club would want to change
@@ -328,11 +338,8 @@ function submitGroup(){
   setMine(mine().concat(ids));try{localStorage.setItem(RKEY,JSON.stringify({name,phone:raw}))}catch(e){}
   const n=V.sel.length;V.sel=[];save();const link=wa(c.hostWhatsApp,guestMsg(d));
   try{window.open(link,"_blank","noopener")}catch(e){}
-  openSheet(`<div><h2>Pay to confirm your ride</h2><p class="sub">${n} ride${n>1?"s":""} · ${esc(longDate(d))} · Ref ${esc(ref)}</p></div>
-    ${payBlock(n)}
-    <div><a class="btn" target="_blank" rel="noopener" href="${esc(link)}">Open WhatsApp</a></div>
-    ${c.promoOn?`<div class="promo"><b>${esc(c.promoTitle)}</b><br>${esc(c.promoText)}<br><b>${esc(c.promoContact)}</b></div>`:""}
-    <div class="acts"><button class="btn ghost" data-act="close">Done</button></div>`)}
+  openSheet(`<h2>Pay to confirm your ride</h2>${payBlock(n)}
+    <div class="acts" style="justify-content:stretch"><a class="btn" style="flex:1" target="_blank" rel="noopener" href="${esc(link)}">Open WhatsApp</a><button class="btn ghost" data-act="close">Done</button></div>`)}
 const money=n=>S.config.currency+" "+Math.round(n).toLocaleString();
 const wa=(num,text)=>"https://wa.me/"+String(num||"").replace(/[^0-9]/g,"")+"?text="+encodeURIComponent(text);
 function myRidesOn(d){return mine().map(id=>S.bookings[id]).filter(b=>b&&b.date===d).sort((a,b)=>a.time.localeCompare(b.time))}
@@ -342,9 +349,11 @@ function guestMsg(d){const l=myRidesOn(d);if(!l.length)return"";const c=S.config
     .concat(["Riders: "+l.length]).join("\n")}   /* no prices here: StayNest forwards this message to the club */
 function payLines(n){const c=S.config,gross=n*(+c.price||0),disc=Math.min(gross,n*(+c.discount||0));
   return["Payment Details:","Account Title: "+c.payTitle,"Bank: "+c.payBank,"Account No.: "+c.payAccount,"","Horse Ride ("+n+" Rider"+(n>1?"s":"")+")","","Ride Charges: "+money(gross)].concat(disc?["","Discount : "+money(disc)]:[]).concat(["","Total Amount Payable: "+money(gross-disc)])}
-function payBlock(n){return`<div class="card" style="white-space:pre-line;font-variant-numeric:tabular-nums" id="paytext">${esc(payLines(n).join("\n"))}</div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn ghost sm" data-act="copyPay" data-n="${n}">Copy payment details</button><span class="err" id="pye"></span></div>
-  <p style="margin:0">Transfer the amount, then send the payment screenshot to StayNest on WhatsApp. Your ride is confirmed once payment is received.</p>`}
+function payBlock(n){const c=S.config,gross=n*(+c.price||0),disc=Math.min(gross,n*(+c.discount||0));
+  return`<div class="paytotal"><span>Amount to pay</span><b>${money(gross-disc)}</b><small>${n} rider${n>1?"s":""} × ${money(c.price)}${disc?", less "+money(disc)+" discount":""}</small></div>
+  <div class="payacct"><div><span>Account title</span><b>${esc(c.payTitle)}</b></div><div><span>Bank</span><b>${esc(c.payBank)}</b></div><div><span>Account number</span><b>${esc(c.payAccount)}</b></div></div>
+  <div style="display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap"><button class="btn ghost sm" data-act="copyAcct">Copy account number</button><span class="err" id="pye" style="min-height:0"></span></div>
+  <p class="paystep">Transfer the amount, then send the screenshot on WhatsApp. That confirms your ride.</p>`}
 /* picture of a horse: its photo when there is one, otherwise a coat-coloured panel with a horseshoe */
 const SHOE='<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M28 16 C14 44 18 86 50 86 C82 86 86 44 72 16" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/><g fill="rgba(0,0,0,.35)"><circle cx="24" cy="40" r="2.6"/><circle cx="27" cy="62" r="2.6"/><circle cx="40" cy="80" r="2.6"/><circle cx="60" cy="80" r="2.6"/><circle cx="73" cy="62" r="2.6"/><circle cx="76" cy="40" r="2.6"/></g></svg>';
 const okPhoto=u=>/^(https:\/\/|photos\/)[^\s"'<>]+$/.test(u||"");
@@ -557,8 +566,9 @@ document.addEventListener("click",e=>{
   else if(a==="reset")openSheet(`<h2>Reset the prototype?</h2><p style="margin:0">All bookings, closed times, horses and settings in this browser go back to the starting example.</p><div class="acts"><button class="btn ghost" data-act="close">Keep everything</button><button class="btn danger" data-act="doReset">Reset</button></div>`)
   else if(a==="doReset"){try{localStorage.removeItem(KEY);localStorage.removeItem(MEKEY);localStorage.removeItem(PKEY)}catch(x){}S=Store.load();closeSheet();save()}
   else if(a==="printPage")window.print()
+  else if(a==="copyAcct"){const m=x=>{const e=$("pye");if(e)e.textContent=x};(navigator.clipboard?navigator.clipboard.writeText(String(S.config.payAccount)):Promise.reject()).then(()=>m("Copied"),()=>m("Press and hold the number to copy it."))}
   else if(a==="copyPay"){const m=x=>{const e=$("pye");if(e)e.textContent=x};(navigator.clipboard?navigator.clipboard.writeText(payLines(+d.n).join("\n")):Promise.reject()).then(()=>m("Copied."),()=>m("Copy is blocked here. Press and hold the text to copy it."))}
-  else if(a==="pay"){const n=myRidesOn(d.date).length;if(n)openSheet(`<div><h2>Pay to confirm your ride</h2><p class="sub">${n} ride${n>1?"s":""} · ${esc(longDate(d.date))}</p></div>${payBlock(n)}<div class="acts"><button class="btn" data-act="close">Done</button></div>`)}
+  else if(a==="pay"){const n=myRidesOn(d.date).length;if(n)openSheet(`<h2>Pay to confirm your ride</h2>${payBlock(n)}<div class="acts" style="justify-content:stretch"><a class="btn" style="flex:1" target="_blank" rel="noopener" href="${esc(wa(S.config.hostWhatsApp,guestMsg(d.date)))}">Open WhatsApp</a><button class="btn ghost" data-act="close">Done</button></div>`)}
   else if(a==="settle"){const P=priv();if(P.settled[d.date])delete P.settled[d.date];else P.settled[d.date]=true;setPriv(P);render()}
   else if(a==="lock"){try{sessionStorage.removeItem(UNLOCK)}catch(x){}V.unlocked=false;render()}
 });
