@@ -33,9 +33,6 @@ header.top .wrap{display:flex;align-items:center;gap:12px;padding-block:14px}
 .switch a[aria-current=page]{background:var(--brand-ink);color:var(--brand)}
 main{padding-block:16px 40px;display:flex;flex-direction:column;gap:16px}
 h2{font:700 22px/1.1 var(--display);letter-spacing:.02em;text-transform:uppercase;margin:0;text-wrap:balance}
-.scene{margin:0;border-radius:14px;overflow:hidden;position:relative;background:#e9d3ae}
-.scene img{display:block;width:100%;height:auto;aspect-ratio:1200/520;object-fit:cover}
-.scene figcaption{background:var(--brand);color:var(--brand-ink);padding:10px 14px;font-size:15px}
 .pagetitle{font-size:30px;color:var(--brand)}
 main{padding-top:max(16px,env(safe-area-inset-top,0px))}
 .sub{color:var(--muted);font-size:14px;margin:2px 0 0}
@@ -81,7 +78,7 @@ footer a{color:inherit}
 .art svg{position:relative;z-index:1;height:56%;width:auto;opacity:.92}
 .art.lg svg{height:50%;margin-bottom:22px}
 .art.sm{height:84px}
-.art.lg{aspect-ratio:16/10;width:100%}
+.art.lg{height:190px}
 .art .soon{position:absolute;z-index:2;bottom:8px;left:0;right:0;text-align:center;color:#fff;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.9}
 .hero{padding:0;overflow:hidden;gap:0}
 .hero .hbody{padding:14px;display:flex;flex-direction:column;gap:10px}
@@ -191,7 +188,7 @@ ul.plain{margin:0;padding-left:18px;font-size:14px;color:var(--muted)}
 <script>
 "use strict";
 /* ============================================================
-   Saddle Club Rides, by StayNest. Prototype v0.9
+   Saddle Club Rides, by StayNest. Prototype v0.10
    Data model (generic on purpose, so the same engine can serve other
    bookable experiences): venue config -> resources (horses) -> slot
    template -> bookings + blocks. Everything a club would want to change
@@ -206,13 +203,13 @@ const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const DEFAULTS=()=>({v:1,
   config:{clubName:"Saddle Club Rides",tagline:"Book your ride, pick your horse",resourceLabel:"Horse",resourceLabelPlural:"Horses",
     openTime:"14:30",closeTime:"17:00",slotMinutes:30,weekendsOnly:true,openDays:[0,1,2,3,4,5,6],horizonDays:14,leadMinutes:30,
-    maxPerPhonePerDay:6,showTaken:true,rev:7,riderCancelHours:2,price:3000,currency:"PKR",payNote:"Pay by bank transfer to confirm your ride",discount:0,
+    maxPerPhonePerDay:6,showTaken:true,rev:8,riderCancelHours:2,price:3000,currency:"PKR",payNote:"Pay by bank transfer to confirm your ride",discount:0,
     meetNote:"Your host will meet you at the StayNest guest house, 169-F Jubilee Town, and accompany you to the club.",
     payTitle:"STAYNEST SERVICES LLP",payBank:"BOP",payAccount:"6010438449200019",
     hostWhatsApp:"923115605858",appUrl:"",
     clubPhone:"",pin:"1234",promoOn:true,promoTitle:"Coming from another city?",
     promoText:"Stay at StayNest guest house in Jubilee Town, Lahore, and make a weekend of it.",promoContact:"StayNest: +92 311 5605858"},
-  horses:[["thunder","Thunder","#8f9399","White","photos/thunder.jpg","80% 70%"],["sultan","Sultan","#4a3324","Brown","photos/sultan.jpg","35% 20%"],["rockey","Rocky","#7a3b22","Brown","photos/rocky.jpg","25% 40%"],["kashmiri","Kashmiri","#6b4a2f","Small","",""],["dazy","Dazy","#a8741f","","",""]]
+  horses:[["thunder","Thunder","#8f9399","White","",""],["sultan","Sultan","#4a3324","Brown","",""],["rockey","Rocky","#7a3b22","Brown","",""],["kashmiri","Kashmiri","#6b4a2f","Small","",""],["dazy","Dazy","#a8741f","","",""]]
     .map(([id,name,color,coat,photo,focus])=>({focus,id,name,nameUr:UR_NAMES[id]||"",color,level:"All levels",coat,temper:"",note:"",photo,active:true})),
   bookings:{},blocks:{}});
 
@@ -223,7 +220,7 @@ const Store={
       if(!(old.rev>=4)){Object.assign(s.config,{openTime:d.config.openTime,closeTime:d.config.closeTime,rev:4})} /* club staff, 27 Dec: rides run 2:30 PM to 5:00 PM */
       if(!(old.rev>=5)){Object.assign(s.config,{horizonDays:d.config.horizonDays,rev:5})} /* simpler guest page: one week of days */
       if(!(old.rev>=6)){Object.assign(s.config,{weekendsOnly:true,horizonDays:d.config.horizonDays,payNote:d.config.payNote,rev:6})} /* weekend pilot; pay by bank transfer */
-      if(!(old.rev>=7)){s.horses=d.horses;s.config.rev=7} /* horse photos and details now come with the page */
+      if(!(old.rev>=8)){s.horses=d.horses;s.config.rev=8} /* horse list comes with the page; photos removed until better ones are available */
       s.horses.forEach(h=>{if(h.nameUr==null)h.nameUr=UR_NAMES[h.id]||""});return s}}catch(e){}
     const d=DEFAULTS();if(location.protocol==="file:")seed(d); /* example bookings only in the offline demo copy, never on the public page */ return d},
   save(s){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}},
@@ -283,9 +280,7 @@ function render(){
   const r=route();$("navRide").toggleAttribute("aria-current",false);$("navClub").toggleAttribute("aria-current",false);
   $(r==="club"?"navClub":"navRide").setAttribute("aria-current","page");
   $("app").innerHTML=r==="club"?clubView():riderView();
-  const guest=(r==="ride"&&!unlocked());
-  document.querySelector("header.top").hidden=guest;   /* guests get the page itself, no banner above it */
-  document.querySelector("nav.switch").hidden=guest;
+  document.querySelector("header.top").hidden=(r==="ride");   /* the booking page has no banner; staff reach their view from the link at the bottom */
   $("foot").innerHTML=esc(c.clubName)+', by StayNest'+(r==="ride"?' · <a href="#staff">Staff</a>':'');
   if(r==="club"&&unlocked()&&V.clubTab==="qr")drawQR();
 }
@@ -300,7 +295,6 @@ function riderView(){
   const c=S.config,sl=slotsOf();if(!isOpenDay(V.date)){const n=nextOpen();if(n)V.date=n}
   V.sel=V.sel.filter(k=>{const[hh,tt]=k.split("|");return slotState(V.date,hh,tt)==="open"});
   let h=`<div><h2 class="pagetitle">Ride at the Saddle Club</h2><p class="sub">${+c.slotMinutes}-minute rides, ${t12(c.openTime)} to ${t12(c.closeTime)}.${+c.price?` ${money(c.price)} per rider.`:""}</p></div>
-  <figure class="scene"><img src="photos/scene.svg" alt="Illustration: a rider on a horse in a sand arena at sunrise"><figcaption>Thirty minutes in the saddle, in an open sand arena, with your host by your side.</figcaption></figure>
   <div class="steps"><span><b>1</b> Pick a day</span><span><b>2</b> Choose a horse and a time</span><span><b>3</b> Pay and send on WhatsApp</span></div>`;
   h+=dayStrip(V.date,"day",Math.max(1,+c.horizonDays));
   const my=mine().map(id=>S.bookings[id]).filter(b=>b&&b.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
