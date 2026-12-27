@@ -152,7 +152,7 @@ ul.plain{margin:0;padding-left:18px;font-size:14px;color:var(--muted)}
 <script>
 "use strict";
 /* ============================================================
-   Saddle Club Rides, by StayNest. Prototype v0.3
+   Saddle Club Rides, by StayNest. Prototype v0.4
    Data model (generic on purpose, so the same engine can serve other
    bookable experiences): venue config -> resources (horses) -> slot
    template -> bookings + blocks. Everything a club would want to change
@@ -166,9 +166,10 @@ const UR_NAMES={thunder:"تھنڈر",dazy:"ڈیزی",kashmiri:"کشمیری",sul
 const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const DEFAULTS=()=>({v:1,
   config:{clubName:"Saddle Club Rides",tagline:"Book your ride, pick your horse",resourceLabel:"Horse",resourceLabelPlural:"Horses",
-    openTime:"14:30",closeTime:"17:00",slotMinutes:30,openDays:[0,1,2,3,4,5,6],horizonDays:7,leadMinutes:30,
-    maxPerPhonePerDay:6,showTaken:true,rev:5,riderCancelHours:2,price:3000,currency:"PKR",payNote:"Pay StayNest before the ride",
-    hostWhatsApp:"923115605858",clubWhatsApp:"",appUrl:"",
+    openTime:"14:30",closeTime:"17:00",slotMinutes:30,weekendsOnly:true,openDays:[0,1,2,3,4,5,6],horizonDays:14,leadMinutes:30,
+    maxPerPhonePerDay:6,showTaken:true,rev:6,riderCancelHours:2,price:3000,currency:"PKR",payNote:"Pay by bank transfer to confirm your ride",discount:0,
+    payTitle:"STAYNEST SERVICES LLP",payBank:"BOP",payAccount:"6010438449200019",
+    hostWhatsApp:"923115605858",appUrl:"",
     clubPhone:"",pin:"1234",promoOn:true,promoTitle:"Coming from another city?",
     promoText:"Stay at StayNest guest house in Jubilee Town, Lahore, and make a weekend of it.",promoContact:"StayNest: +92 311 5605858"},
   horses:[["thunder","Thunder","#3b3f46"],["dazy","Dazy","#a8741f"],["kashmiri","Kashmiri","#6b4a2f"],["sultan","Sultan","#1f4d38"],["rockey","Rockey","#7a2e2e"]]
@@ -181,6 +182,7 @@ const Store={
       if(!(old.rev>=3)){Object.assign(s.config,{price:d.config.price,payNote:d.config.payNote,maxPerPhonePerDay:d.config.maxPerPhonePerDay,rev:3})} /* StayNest sells the ride to guests at its own price */
       if(!(old.rev>=4)){Object.assign(s.config,{openTime:d.config.openTime,closeTime:d.config.closeTime,rev:4})} /* club staff, 27 Dec: rides run 2:30 PM to 5:00 PM */
       if(!(old.rev>=5)){Object.assign(s.config,{horizonDays:d.config.horizonDays,rev:5})} /* simpler guest page: one week of days */
+      if(!(old.rev>=6)){Object.assign(s.config,{weekendsOnly:true,horizonDays:d.config.horizonDays,payNote:d.config.payNote,rev:6})} /* weekend pilot; pay by bank transfer */
       s.horses.forEach(h=>{if(h.nameUr==null)h.nameUr=UR_NAMES[h.id]||""});return s}}catch(e){}
     const d=DEFAULTS();if(location.protocol==="file:")seed(d); /* example bookings only in the offline demo copy, never on the public page */ return d},
   save(s){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}},
@@ -209,7 +211,8 @@ const slotsOf=()=>{const c=S.config,out=[];const step=Math.max(5,+c.slotMinutes|
 const bid=(d,h,t)=>d+"_"+h+"_"+t.replace(":","");
 const horse=id=>S.horses.find(h=>h.id===id);
 const activeHorses=()=>S.horses.filter(h=>h.active);
-const isOpenDay=d=>S.config.openDays.includes(fromIso(d).getDay());
+const openDow=()=>S.config.weekendsOnly?[0,6]:S.config.openDays;   /* weekend pilot: Saturday and Sunday only unless staff switch it off */
+const isOpenDay=d=>openDow().includes(fromIso(d).getDay());
 const blocked=(d,h,t)=>!!(S.blocks[d+"|"+h+"|*"]||S.blocks[d+"|"+h+"|"+t]);
 const isPast=(d,t,lead)=>{if(d<today())return true;if(d>today())return false;const n=new Date();return mins(t)<n.getHours()*60+n.getMinutes()+lead};
 /* state of one slot: "open" | "booked" | "blocked" | "past" | "closed" */
@@ -247,7 +250,7 @@ function render(){
 /* ============================================================ RIDER */
 function dayStrip(sel,act,n){
   let h='<div class="days" role="group" aria-label="Choose a day">';const base=new Date();
-  for(let i=0;i<n;i++){const d=new Date(base.getFullYear(),base.getMonth(),base.getDate()+i),s=iso(d),open=S.config.openDays.includes(d.getDay());
+  for(let i=0;i<n;i++){const d=new Date(base.getFullYear(),base.getMonth(),base.getDate()+i),s=iso(d),open=openDow().includes(d.getDay());if(!open&&act==="day")continue;
     h+=`<button class="day" data-act="${act}" data-date="${s}" aria-pressed="${s===sel}" ${open?"":"disabled title=\"Closed\""}><small>${i===0?"Today":WD[d.getDay()]}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString(undefined,{month:"short"})}</small></button>`}
   return h+"</div>"}
 function riderView(){
@@ -260,7 +263,7 @@ function riderView(){
   if(my.length){h+=`<div class="card"><h2>Your rides</h2><div class="rows" style="margin-top:10px">`+my.map(b=>{
       const hrs=(fromIso(b.date).getTime()+mins(b.time)*6e4-Date.now())/36e5,can=hrs>=+c.riderCancelHours;
       return`<div class="row"><div class="t">${t12(b.time)}</div><div class="d"><b>${esc(horse(b.horseId)?.name||"Horse")}</b><span>${esc(longDate(b.date))} · Ref ${esc(b.ref)}</span></div><div class="a">${can?`<button class="btn danger sm" data-act="cancelMine" data-id="${b.id}">Cancel</button>`:`<span class="pill">Message StayNest to change</span>`}</div></div>`}).join("")+"</div>"+
-      [...new Set(my.map(b=>b.date))].map(d=>`<div style="margin-top:10px"><a class="btn" target="_blank" rel="noopener" href="${esc(wa(c.hostWhatsApp,guestMsg(d)))}">Send ${esc(fromIso(d).toLocaleDateString(undefined,{day:"numeric",month:"short"}))} booking to StayNest on WhatsApp</a></div>`).join("")+"</div>"}
+      [...new Set(my.map(b=>b.date))].map(d=>`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" target="_blank" rel="noopener" href="${esc(wa(c.hostWhatsApp,guestMsg(d)))}">Send ${esc(fromIso(d).toLocaleDateString(undefined,{day:"numeric",month:"short"}))} booking on WhatsApp</a><button class="btn ghost sm" data-act="pay" data-date="${d}">Payment details</button></div>`).join("")+"</div>"}
   const hs=activeHorses();
   if(!hs.length)return h+`<p class="note">No ${esc(c.resourceLabelPlural.toLowerCase())} are listed yet.</p>`;
   h+='<div class="horses">';
@@ -284,7 +287,7 @@ function checkoutSheet(){
     <div class="fld"><label for="gp">Mobile number</label><input id="gp" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="03xx xxxxxxx" value="${esc(L.phone)}"></div>
     <div class="err" id="ge" role="alert"></div>
     <div class="acts"><button type="button" class="btn ghost" data-act="close">Back</button><button class="btn">Confirm and send on WhatsApp</button></div>
-    <small style="color:var(--muted)">WhatsApp opens with your booking written out. Press send there. ${esc(c.payNote)}.</small>
+    <small style="color:var(--muted)">WhatsApp opens with your booking written out. Press send there, then come back here for the payment details.</small>
   </form>`);$(L.name?"gp":"gn").focus()}
 function submitGroup(){
   const c=S.config,d=V.date,name=$("gn").value.trim(),raw=$("gp").value.trim(),phone=raw.replace(/[^\d+]/g,"");
@@ -300,9 +303,9 @@ function submitGroup(){
   setMine(mine().concat(ids));try{localStorage.setItem(RKEY,JSON.stringify({name,phone:raw}))}catch(e){}
   const n=V.sel.length;V.sel=[];save();const link=wa(c.hostWhatsApp,guestMsg(d));
   try{window.open(link,"_blank","noopener")}catch(e){}
-  openSheet(`<div><h2>Almost done</h2><p class="sub">${n} ride${n>1?"s":""} · ${esc(longDate(d))} · Ref ${esc(ref)}</p></div>
-    <p style="margin:0">If WhatsApp did not open, tap the button. StayNest confirms your ride by reply.</p>
-    <div><a class="btn" target="_blank" rel="noopener" href="${esc(link)}">Send on WhatsApp</a></div>
+  openSheet(`<div><h2>Pay to confirm your ride</h2><p class="sub">${n} ride${n>1?"s":""} · ${esc(longDate(d))} · Ref ${esc(ref)}</p></div>
+    ${payBlock(n)}
+    <div><a class="btn" target="_blank" rel="noopener" href="${esc(link)}">Open WhatsApp</a></div>
     ${c.promoOn?`<div class="promo"><b>${esc(c.promoTitle)}</b><br>${esc(c.promoText)}<br><b>${esc(c.promoContact)}</b></div>`:""}
     <div class="acts"><button class="btn ghost" data-act="close">Done</button></div>`)}
 const money=n=>S.config.currency+" "+Math.round(n).toLocaleString();
@@ -311,7 +314,12 @@ function myRidesOn(d){return mine().map(id=>S.bookings[id]).filter(b=>b&&b.date=
 function guestMsg(d){const l=myRidesOn(d);if(!l.length)return"";const c=S.config;
   return [c.clubName+" booking","Name: "+l[0].name,"Mobile: "+l[0].phone,"Date: "+longDate(d)]
     .concat(l.map(b=>t12(b.time)+"  "+(horse(b.horseId)?.name||"")+"  (Ref "+b.ref+")"+(b.name!==l[0].name?"  rider: "+b.name:"")))
-    .concat(["Rides: "+l.length+(+c.price?", total "+money(l.length*c.price):"")]).join("\n")}
+    .concat(["Riders: "+l.length]).join("\n")}   /* no prices here: StayNest forwards this message to the club */
+function payLines(n){const c=S.config,gross=n*(+c.price||0),disc=Math.min(gross,n*(+c.discount||0));
+  return["Payment Details:","Account Title: "+c.payTitle,"Bank: "+c.payBank,"Account No.: "+c.payAccount,"","Horse Ride ("+n+" Rider"+(n>1?"s":"")+")","","Ride Charges: "+money(gross)].concat(disc?["","Discount : "+money(disc)]:[]).concat(["","Total Amount Payable: "+money(gross-disc)])}
+function payBlock(n){return`<div class="card" style="white-space:pre-line;font-variant-numeric:tabular-nums" id="paytext">${esc(payLines(n).join("\n"))}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn ghost sm" data-act="copyPay" data-n="${n}">Copy payment details</button><span class="err" id="pye"></span></div>
+  <p style="margin:0">Transfer the amount, then send the payment screenshot to StayNest on WhatsApp. Your ride is confirmed once payment is received.</p>`}
 function nextOpen(){const b=new Date();for(let i=0;i<Math.max(1,+S.config.horizonDays);i++){const d=iso(new Date(b.getFullYear(),b.getMonth(),b.getDate()+i));if(isOpenDay(d))return d}return null}
 
 function openSheet(html){$("sheet").innerHTML=html;const d=$("dlg");if(!d.open)d.showModal()}
@@ -354,10 +362,10 @@ function clubView(){
   if(!unlocked())return`<div class="card"><h2>StayNest staff</h2><p class="sub">Enter the staff PIN to manage bookings, the club sheet and settlement.</p>
     <form class="f" id="pf" style="margin-top:12px"><div class="fld"><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off"></div><div class="err" id="pe" role="alert"></div><div><button class="btn">Open staff view</button></div></form></div>`;
   const setup=[["avail","Availability"],["horses",S.config.resourceLabelPlural],["qr","QR code"],["settings","Settings"]],inSetup=setup.some(x=>x[0]===V.clubTab);
-  const tabs=[["schedule","Bookings"],["sheet","Club sheet"],["settle","Settlement"],["avail","Setup"]];
+  const tabs=[["schedule","Bookings"],["settle","Settlement"],["avail","Setup"]];
   let h=`<div class="tabs" role="group" aria-label="Staff sections">${tabs.map(([k,l])=>`<button data-act="tab" data-tab="${k}" aria-pressed="${V.clubTab===k||(k==="avail"&&inSetup)}">${esc(l)}</button>`).join("")}</div>`;
   if(inSetup)h+=`<div class="tabs" role="group" aria-label="Setup sections">${setup.map(([k,l])=>`<button data-act="tab" data-tab="${k}" aria-pressed="${V.clubTab===k}" style="font-weight:500">${esc(l)}</button>`).join("")}</div>`;
-  return h+({schedule:clubSchedule,avail:clubAvail,sheet:clubSheet,settle:clubSettle,qr:clubQR,horses:clubHorses,settings:clubSettings}[V.clubTab])()}
+  return h+({schedule:clubSchedule,avail:clubAvail,settle:clubSettle,qr:clubQR,horses:clubHorses,settings:clubSettings}[V.clubTab])()}
 function dayStats(d){const hs=activeHorses(),sl=slotsOf();let cap=0,bk=0,open=0;
   for(const x of hs)for(const t of sl){const s=slotState(d,x.id,t,true);if(s==="booked"){bk++;cap++}else if(s==="open"||s==="past"){cap++;if(s==="open")open++}}
   return{cap,bk,open,rest:hs.filter(x=>blocked(d,x.id,"*")).length}}
@@ -369,7 +377,7 @@ function clubSchedule(){
   <div><button class="btn" data-act="walkin">Add a booking</button></div><div class="card">`;
   h+=list.length?`<div class="rows">${list.map(b=>`<div class="row"><div class="t">${t12(b.time)}</div><div class="d"><b>${esc(horse(b.horseId)?.name||b.horseId)} · ${esc(b.name)}</b><span>${b.phone?esc(b.phone)+" · ":""}Ref ${esc(b.ref)}${b.source==="club"?" · added by club":""}</span>${b.notes?`<span>${esc(b.notes)}</span>`:""}<span class="pill ${lab[b.status][1]}" style="margin-top:4px;align-self:flex-start;display:inline-block">${lab[b.status][0]}</span></div>
     <div class="a"><select aria-label="Status for ${esc(b.name)}" data-act="status" data-id="${b.id}" style="width:auto;padding:5px 6px;font-size:13px">${Object.keys(lab).map(k=>`<option value="${k}" ${k===b.status?"selected":""}>${lab[k][0]}</option>`).join("")}</select><button class="btn danger sm" data-act="cancelClub" data-id="${b.id}">Cancel</button></div></div>`).join("")}</div>`
-    :`<p class="empty" style="margin:0">No bookings for this day yet. When a guest sends a booking on WhatsApp, add it here, then send the club sheet.</p>`;
+    :`<p class="empty" style="margin:0">No bookings for this day yet. When a guest sends a booking on WhatsApp, add it here and forward the same message to the club.</p>`;
   return h+"</div>"}
 function clubAvail(){
   const d=V.clubDate,sl=slotsOf(),hs=activeHorses();
@@ -381,24 +389,6 @@ function clubAvail(){
       const off=blocked(d,x.id,t);return`<td><button class="cell ${off?"off":""}" data-act="toggle" data-h="${x.id}" data-t="${t}" ${rest?"disabled":""} aria-label="${esc(x.name)} ${t12(t)} ${off?"closed":"open"}">${off?"Closed":"Open"}</button></td>`}).join("")}
       <td><button class="btn ${rest?"":"ghost"} sm" data-act="rest" data-h="${x.id}">${rest?"Resting":"Rest day"}</button></td></tr>`}
   return h+"</table></div>"}
-/* ---- Urdu sheet for the club: what is booked, never what the guest pays ---- */
-const tUr=t=>{const[h,m]=t.split(":").map(Number);return(h<12?"صبح":h<16?"دوپہر":"شام")+" "+(h%12||12)+":"+pad(m)};
-const dUr=d=>{try{return fromIso(d).toLocaleDateString("ur-PK",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}catch(e){return d}};
-const hUr=id=>{const x=horse(id);return x?(x.nameUr||x.name):id};
-const sheetRows=d=>Object.values(S.bookings).filter(b=>b.date===d&&b.source!=="sample"&&b.status!=="noshow").sort((a,b)=>a.time.localeCompare(b.time)||a.horseId.localeCompare(b.horseId));
-function sheetText(d){const l=sheetRows(d);return["السلام علیکم","StayNest کی جانب سے بکنگ کی اطلاع","تاریخ: "+dUr(d),""].concat(l.map((b,i)=>(i+1)+". "+tUr(b.time)+" | گھوڑا: "+hUr(b.horseId)+" | سوار: "+b.name)).concat(["","کل سواریاں: "+l.length,"براہِ کرم یہ گھوڑے ان اوقات کے لیے تیار رکھیں۔ شکریہ۔"]).join("\n")}
-function clubSheet(){
-  const d=V.clubDate,l=sheetRows(d),c=S.config;
-  let h=dayStrip(d,"cday",Math.max(1,+c.horizonDays))+`<div><h2>Club sheet · ${esc(longDate(d))}</h2><p class="sub">An Urdu notice of the day's rides for the club staff. It shows times, horses and riders only, never what guests pay.</p></div>`;
-  if(!l.length)return h+`<p class="note">No bookings on this day to send.</p>`;
-  h+=`<div class="card printable ur" id="urSheet"><h3>${esc(c.clubName==="Saddle Club Rides"?"سیڈل کلب":c.clubName)}: بکنگ کی اطلاع</h3>
-    <div>StayNest کی جانب سے · تاریخ: ${esc(dUr(d))}</div>
-    <table><tr><th>نمبر</th><th>وقت</th><th>گھوڑا</th><th>سوار</th></tr>${l.map((b,i)=>`<tr><td>${i+1}</td><td>${esc(tUr(b.time))}</td><td>${esc(hUr(b.horseId))}</td><td>${esc(b.name)}</td></tr>`).join("")}</table>
-    <div>کل سواریاں: ${l.length}</div><div>براہِ کرم یہ گھوڑے ان اوقات کے لیے تیار رکھیں۔ شکریہ۔</div>
-    <div>رابطہ: <span class="ltr">+${esc(String(c.hostWhatsApp).replace(/[^0-9]/g,""))}</span></div></div>
-  <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="printPage">Save as PDF or print</button><a class="btn ghost" style="border:1px solid var(--brand);color:var(--brand);background:transparent" target="_blank" rel="noopener" href="${esc(wa(c.clubWhatsApp,sheetText(d)))}">Send as WhatsApp message</a><button class="btn ghost" data-act="copySheet">Copy message</button></div>
-  <div class="err" id="she"></div><p class="sub">To send a PDF: choose Save as PDF in the print window, then attach the file in WhatsApp.</p>`;
-  return h}
 /* ---- settlement with the club: StayNest eyes only ---- */
 function clubSettle(){
   const P=priv(),c=S.config,by={};
@@ -430,7 +420,7 @@ function clubHorses(){
 function horseSheet(id){
   const x=horse(id)||{id:"",name:"",nameUr:"",level:"All levels",note:"",color:"#1f4d38",active:true},L=S.config.resourceLabel;
   openSheet(`<h2>${id?"Edit "+esc(x.name):"Add a "+esc(L.toLowerCase())}</h2><form class="f" id="hf" data-h="${esc(id)}">
-    <div class="two"><div class="fld"><label for="hn">Name</label><input id="hn" required maxlength="30" value="${esc(x.name)}"></div><div class="fld"><label for="hu">Name in Urdu (for the club sheet)</label><input id="hu" maxlength="30" dir="rtl" value="${esc(x.nameUr||"")}"></div></div>
+    <div class="fld"><label for="hn">Name</label><input id="hn" required maxlength="30" value="${esc(x.name)}"></div>
     <div class="two"><div class="fld"><label for="hl">Suitable for</label><select id="hl">${["All levels","Beginners","Children","Intermediate","Experienced riders"].map(o=>`<option ${o===x.level?"selected":""}>${o}</option>`).join("")}</select></div>
     <div class="fld"><label for="hc">Badge colour</label><input id="hc" type="color" value="${esc(x.color)}" style="padding:2px;height:42px"></div></div>
     <div class="fld"><label for="ho">Short description (optional)</label><input id="ho" maxlength="80" value="${esc(x.note)}" placeholder="Calm grey mare, good for first rides"></div>
@@ -444,8 +434,7 @@ function clubSettings(){
    <fieldset><legend>Names and contacts</legend>
     <div class="two"><div class="fld"><label for="s_clubName">Name shown to guests</label><input id="s_clubName" value="${v("clubName")}" maxlength="40"></div>
     <div class="fld"><label for="s_tagline">Tagline</label><input id="s_tagline" value="${v("tagline")}" maxlength="60"></div></div>
-    <div class="two"><div class="fld"><label for="s_hostWhatsApp">StayNest WhatsApp (guests send bookings here)</label><input id="s_hostWhatsApp" value="${v("hostWhatsApp")}" maxlength="20" inputmode="tel"><small>Country code first, no plus sign: 923115605858</small></div>
-    <div class="fld"><label for="s_clubWhatsApp">Club staff WhatsApp (for the club sheet)</label><input id="s_clubWhatsApp" value="${v("clubWhatsApp")}" maxlength="20" inputmode="tel"><small>Leave empty to choose the contact in WhatsApp.</small></div></div>
+    <div class="two"><div class="fld"><label for="s_hostWhatsApp">StayNest WhatsApp (guests send bookings here)</label><input id="s_hostWhatsApp" value="${v("hostWhatsApp")}" maxlength="20" inputmode="tel"><small>Country code first, no plus sign: 923115605858</small></div></div>
     <div class="two"><div class="fld"><label for="s_clubPhone">Phone shown to guests (optional)</label><input id="s_clubPhone" value="${v("clubPhone")}" maxlength="24"></div>
     <div class="fld"><label for="s_pin">Staff PIN</label><input id="s_pin" value="${v("pin")}" maxlength="8" inputmode="numeric"></div></div>
     <div class="two"><div class="fld"><label for="s_resourceLabel">What you book (singular)</label><input id="s_resourceLabel" value="${v("resourceLabel")}" maxlength="20"></div>
@@ -455,7 +444,8 @@ function clubSettings(){
     <div class="two"><div class="fld"><label for="s_openTime">First ride starts</label><input id="s_openTime" type="time" value="${v("openTime")}"></div>
     <div class="fld"><label for="s_closeTime">Last ride ends</label><input id="s_closeTime" type="time" value="${v("closeTime")}"></div>
     <div class="fld"><label for="s_slotMinutes">Ride length (minutes)</label><select id="s_slotMinutes">${[15,20,30,45,60,90].map(n=>`<option ${n==c.slotMinutes?"selected":""}>${n}</option>`).join("")}</select></div></div>
-    <div class="fld"><span class="lbl">Open on</span><div class="wk">${WD.map((w,i)=>`<label><input type="checkbox" class="s_day" value="${i}" ${c.openDays.includes(i)?"checked":""}> ${w}</label>`).join("")}</div></div>
+    <label class="chk"><input type="checkbox" id="s_weekendsOnly" ${c.weekendsOnly?"checked":""}> Weekend pilot: take bookings for Saturday and Sunday only</label>
+    <div class="fld"><span class="lbl">Open days when the weekend pilot is switched off</span><div class="wk">${WD.map((w,i)=>`<label><input type="checkbox" class="s_day" value="${i}" ${c.openDays.includes(i)?"checked":""}> ${w}</label>`).join("")}</div></div>
    </fieldset>
    <fieldset><legend>Booking rules</legend>
     <div class="two"><div class="fld"><label for="s_horizonDays">Days ahead riders can book</label><input id="s_horizonDays" type="number" min="1" max="60" value="${v("horizonDays")}"></div>
@@ -464,10 +454,14 @@ function clubSettings(){
     <div class="fld"><label for="s_riderCancelHours">Riders can cancel up to this many hours before</label><input id="s_riderCancelHours" type="number" min="0" max="72" value="${v("riderCancelHours")}"></div></div>
     <label class="chk"><input type="checkbox" id="s_showTaken" ${c.showTaken?"checked":""}> Show taken times to riders, crossed out (off = taken times are hidden)</label>
    </fieldset>
-   <fieldset><legend>Price</legend>
+   <fieldset><legend>Price and payment</legend>
     <div class="two"><div class="fld"><label for="s_price">Price guests pay per ride (0 = do not show)</label><input id="s_price" type="number" min="0" value="${v("price")}"></div>
     <div class="fld"><label for="s_currency">Currency</label><input id="s_currency" value="${v("currency")}" maxlength="6"></div></div>
-    <div class="fld"><label for="s_payNote">Payment note</label><input id="s_payNote" value="${v("payNote")}" maxlength="80"></div>
+    <div class="two"><div class="fld"><label for="s_discount">Discount per ride (0 = none)</label><input id="s_discount" type="number" min="0" value="${v("discount")}"></div>
+    <div class="fld"><label for="s_payNote">Payment note</label><input id="s_payNote" value="${v("payNote")}" maxlength="80"></div></div>
+    <div class="two"><div class="fld"><label for="s_payTitle">Account title</label><input id="s_payTitle" value="${v("payTitle")}" maxlength="60"></div>
+    <div class="fld"><label for="s_payBank">Bank</label><input id="s_payBank" value="${v("payBank")}" maxlength="40"></div>
+    <div class="fld"><label for="s_payAccount">Account number</label><input id="s_payAccount" value="${v("payAccount")}" maxlength="34"></div></div>
    </fieldset>
    <fieldset><legend>Stay offer after booking</legend>
     <label class="chk"><input type="checkbox" id="s_promoOn" ${c.promoOn?"checked":""}> Show the guest house offer on the confirmation screen</label>
@@ -486,9 +480,9 @@ function clubSettings(){
   <fieldset><legend>Not in this prototype yet</legend><ul class="plain"><li>Bookings shared live between phones (needs a database; until then guests send bookings on WhatsApp)</li><li>Rider and staff sign-in in place of the PIN</li><li>WhatsApp or SMS confirmations and reminders</li><li>Online payment and packages</li><li>Listing rides as Airbnb Experiences</li><li>More than one club on the same system</li></ul></fieldset>`}
 function saveSettings(){
   const c=Object.assign({},S.config),g=k=>$("s_"+k);
-  for(const k of["clubName","tagline","clubPhone","hostWhatsApp","clubWhatsApp","pin","resourceLabel","resourceLabelPlural","openTime","closeTime","currency","payNote","promoTitle","promoText","promoContact"])c[k]=g(k).value.trim();
-  for(const k of["slotMinutes","horizonDays","leadMinutes","maxPerPhonePerDay","riderCancelHours","price"])c[k]=Math.max(0,+g(k).value||0);
-  c.showTaken=g("showTaken").checked;c.promoOn=g("promoOn").checked;
+  for(const k of["clubName","tagline","clubPhone","hostWhatsApp","payTitle","payBank","payAccount","pin","resourceLabel","resourceLabelPlural","openTime","closeTime","currency","payNote","promoTitle","promoText","promoContact"])c[k]=g(k).value.trim();
+  for(const k of["slotMinutes","horizonDays","leadMinutes","maxPerPhonePerDay","riderCancelHours","price","discount"])c[k]=Math.max(0,+g(k).value||0);
+  c.showTaken=g("showTaken").checked;c.weekendsOnly=g("weekendsOnly").checked;c.promoOn=g("promoOn").checked;
   c.openDays=[...document.querySelectorAll(".s_day:checked")].map(x=>+x.value);
   const e=$("se");
   if(!c.clubName)return e.textContent="Enter the club name.";
@@ -529,7 +523,8 @@ document.addEventListener("click",e=>{
   else if(a==="reset")openSheet(`<h2>Reset the prototype?</h2><p style="margin:0">All bookings, closed times, horses and settings in this browser go back to the starting example.</p><div class="acts"><button class="btn ghost" data-act="close">Keep everything</button><button class="btn danger" data-act="doReset">Reset</button></div>`)
   else if(a==="doReset"){try{localStorage.removeItem(KEY);localStorage.removeItem(MEKEY);localStorage.removeItem(PKEY)}catch(x){}S=Store.load();closeSheet();save()}
   else if(a==="printPage")window.print()
-  else if(a==="copySheet"){const m=x=>{$("she").textContent=x};(navigator.clipboard?navigator.clipboard.writeText(sheetText(V.clubDate)):Promise.reject()).then(()=>m("Copied. Paste it into WhatsApp."),()=>m("Copy is blocked in this browser. Use the WhatsApp button."))}
+  else if(a==="copyPay"){const m=x=>{const e=$("pye");if(e)e.textContent=x};(navigator.clipboard?navigator.clipboard.writeText(payLines(+d.n).join("\n")):Promise.reject()).then(()=>m("Copied."),()=>m("Copy is blocked here. Press and hold the text to copy it."))}
+  else if(a==="pay"){const n=myRidesOn(d.date).length;if(n)openSheet(`<div><h2>Pay to confirm your ride</h2><p class="sub">${n} ride${n>1?"s":""} · ${esc(longDate(d.date))}</p></div>${payBlock(n)}<div class="acts"><button class="btn" data-act="close">Done</button></div>`)}
   else if(a==="settle"){const P=priv();if(P.settled[d.date])delete P.settled[d.date];else P.settled[d.date]=true;setPriv(P);render()}
   else if(a==="lock"){try{sessionStorage.removeItem(UNLOCK)}catch(x){}V.unlocked=false;render()}
 });
@@ -544,7 +539,7 @@ document.addEventListener("submit",e=>{
   else if(f.id==="qf"){S.config.appUrl=$("qurl").value.trim();save()}
   else if(f.id==="hf"){const name=$("hn").value.trim();if(!name)return $("he").textContent="Enter a name.";
     let id=f.dataset.h;const dup=S.horses.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase());if(dup)return $("he").textContent="That name is already in the list.";
-    const vals={name,nameUr:$("hu").value.trim(),level:$("hl").value,color:$("hc").value,note:$("ho").value.trim(),active:$("ha").checked};
+    const vals={name,level:$("hl").value,color:$("hc").value,note:$("ho").value.trim(),active:$("ha").checked};
     if(id)Object.assign(horse(id),vals);else{id=name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"h";while(horse(id))id+="x";S.horses.push(Object.assign({id},vals))}
     closeSheet();save()}
 });
